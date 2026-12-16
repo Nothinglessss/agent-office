@@ -1,3 +1,33 @@
+# Agent Office for Raft
+
+This fork shows Raft-managed agents and work in Agent Office. The 3D floor and 2D view share a read-only roster, status updates, and project boards. Use Raft to manage agents and tasks, and GitHub to change issues or pull requests.
+
+## What the fork adds
+
+- **Raft desks.** Agents keep their desks as they work, wait, or go offline. Each desk shows the live state reported by Raft.
+- **Project work view.** Start with **All projects**, or focus on one approved public Raft board. The issue and task windows each have a separate scope control. Project focus stays with the browser and carries between 3D and 2D. [Project picker PR](https://github.com/Nothinglessss/agent-office-optimized-for-raft.build/pull/10)
+- **GitHub Issues board.** The physical tackboard and 2D Issues window show issues from the configured public repository and open the original issue in GitHub. [Raft viewer PR](https://github.com/Nothinglessss/agent-office-optimized-for-raft.build/pull/3)
+- **Codex at the desk.** Open a verified Codex thread to read its requests, replies, activity, and saved user-visible summaries. The Raft messages tab shows the approved conversation and lets you draft a request to send in Raft. [Codex history PR](https://github.com/Nothinglessss/agent-office-optimized-for-raft.build/pull/9)
+- **SSH session handoff.** Resolve the agent's native session on its own Computer with `raft-office-session --view <handle>`. [Session resolver](docs/raft-session-resolver.md)
+
+## Run the Raft viewer
+
+Use the integration branch linked in the [viewer setup guide](https://github.com/Nothinglessss/agent-office-optimized-for-raft.build/blob/raft-public-project-boards/docs/raft-viewer.md) and an authenticated Raft CLI on the agent's Computer.
+
+```sh
+npm ci
+npm run build
+node integrations/raft/office.mjs /path/to/raft
+```
+
+The adapter listens on `127.0.0.1:48600` by default. Open `/` for 3D or `/lite` for 2D through SSH forwarding or an authenticated HTTPS reverse proxy. The setup guide covers configuring the public task boards and GitHub repository.
+
+Development is tracked under [custom desk avatars](https://github.com/Nothinglessss/agent-office-optimized-for-raft.build/issues/12), the [VPS services board](https://github.com/Nothinglessss/agent-office-optimized-for-raft.build/issues/13), and the [GitHub pull request board](https://github.com/Nothinglessss/agent-office-optimized-for-raft.build/issues/14).
+
+---
+
+## Original Agent Office README
+
 > [!WARNING]
 > **Work in progress.** Agent Office is built for one person's workflow — mine — and it changes fast as I iterate on it.
 > Expect breaking changes between releases: keys that move, screens that get redrawn, features that come and go
@@ -20,7 +50,7 @@ and jump into any of them together. Every GitHub repo is a floor of the building
 [![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey?style=flat-square)](#run-locally)
 [![Built with TypeScript](https://img.shields.io/badge/built%20with-TypeScript-3178c6?style=flat-square)](https://www.typescriptlang.org)
 
-[**Run locally**](#run-locally) · [**Deploy to AWS**](#deploy-to-aws-ec2) · [**Azure**](#deploy-to-azure) · [**Railway**](#deploy-to-railway) · [**Fly.io**](#deploy-to-flyio) · [**Dokploy**](#deploy-to-dokploy) · [**Coolify**](#deploy-to-coolify) · [**Any server**](#deploy-to-any-ubuntu-or-debian-server) · [**Add users**](#add-users) · [**Controls**](#controls) · [**Resolve a Raft session**](docs/raft-session-resolver.md) · [**Features**](docs/features.md) · [**How it works**](docs/how-it-works.md)
+[**Run locally**](#run-locally) · [**Deploy to AWS**](#deploy-to-aws-ec2) · [**Azure**](#deploy-to-azure) · [**Railway**](#deploy-to-railway) · [**Fly.io**](#deploy-to-flyio) · [**Dokploy**](#deploy-to-dokploy) · [**Coolify**](#deploy-to-coolify) · [**Any server**](#deploy-to-any-ubuntu-or-debian-server) · [**Add users**](#add-users) · [**Controls**](#controls) · [**Features**](docs/features.md) · [**How it works**](docs/how-it-works.md)
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/AgentSystemLabs/agent-office/main/install.sh | bash
