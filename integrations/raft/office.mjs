@@ -9,6 +9,8 @@ import { promisify } from 'node:util';
 import { createBrowserCodex } from './browser-codex.mjs';
 import { createLiveCodex } from './live-codex.mjs';
 import { createGitHubIssueFeed } from './github-issues.mjs';
+import { createPullFeed } from './github-pulls.mjs';
+import { createVpsServices } from './vps-services.mjs';
 import { createDeskProjection, parseRoster } from './roster.mjs';
 import { createRosterStream } from './roster-stream.mjs';
 import { createRaftProjects } from './raft-projects.mjs';
@@ -105,6 +107,17 @@ function issueState(ws) {
   }
   return { ...(issues?.snapshot() ?? welcome.issues), workView };
 }
+function pullState(ws) {
+  const workView = boardView(ws, 'pulls');
+  const channel = focusedChannel(ws, workView);
+  if (channel && channel !== taskChannel) {
+    return { ...unconnectedPulls, workView, emptyNote: 'No public GitHub repository is connected to this project.' };
+  }
+  return { ...(pulls?.snapshot() ?? unconnectedPulls), workView };
+}
+function serviceState() {
+  return services ? { ...welcome.services, raftVps: services.snapshot() } : welcome.services;
+}
 function queueState(ws) {
   if (!raftProjects.enabled) return welcome.queue;
   const workView = boardView(ws, 'queue');
@@ -112,6 +125,7 @@ function queueState(ws) {
 }
 function pushWorkView(ws) {
   send(ws, { t: 'gh.issues', state: issueState(ws) });
+  send(ws, { t: 'gh.pulls', state: pullState(ws) });
   send(ws, { t: 'queue', state: queueState(ws) });
 }
 function updateQueue() {
@@ -134,6 +148,16 @@ async function refreshTaskBoard() {
 const issues = createGitHubIssueFeed(process.env.RAFT_OFFICE_GITHUB_REPO, () => {
   for (const ws of sockets.clients) send(ws, { t: 'gh.issues', state: issueState(ws) });
 });
+const ghConfig = process.env.RAFT_OFFICE_GH_CONFIG_DIR;
+const readGh = ghConfig ? async args => (await exec('/usr/bin/gh', args, {
+  env: { ...process.env, GH_CONFIG_DIR: ghConfig, GH_PROMPT_DISABLED: '1' }, timeout: 10000, maxBuffer: 1024 * 1024,
+})).stdout : null;
+const pulls = createPullFeed(process.env.RAFT_OFFICE_GITHUB_REPO, readGh, () => {
+  for (const ws of sockets.clients) send(ws, { t: 'gh.pulls', state: pullState(ws) });
+});
+const services = createVpsServices(process.env.RAFT_OFFICE_SERVICES,
+  async (file, args) => (await exec(file, args, { timeout: 3500, maxBuffer: 128 * 1024 })).stdout,
+  () => { for (const ws of sockets.clients) send(ws, { t: 'services', state: serviceState() }); });
 
 let busy = false;
 let pending = false;
@@ -163,6 +187,7 @@ async function refresh() {
       readRaft(['server', 'info', '--agents']),
       readSessionLabels(),
       refreshTaskBoard(),
+      services?.refresh(),
     ]);
     const agents = parseRoster(stdout).map(agent => {
       const label = Object.hasOwn(labels, agent.handle) ? labels[agent.handle] : undefined;
@@ -281,7 +306,8 @@ server.on('upgrade', (req, socket, head) => {
       ...welcome,
       project: { ...welcome.project, raftViewer: true },
       issues: issueState(ws),
-      pulls: unconnectedPulls,
+      pulls: pullState(ws),
+      services: serviceState(),
       queue: queueState(ws),
       floors: [{ ...welcome.floors[0], workers: workers.length,
         busy: workers.filter(({ status }) => status === 'working').length }],
@@ -298,15 +324,17 @@ server.on('upgrade', (req, socket, head) => {
           workViews.set(ws, { focus: raftProjects.focus(message.view), across: new Set() });
           pushWorkView(ws);
         } else if (message?.t === 'raft.board-scope' && raftProjects.enabled &&
-            ['issues', 'queue'].includes(message.board) && ['all', 'project'].includes(message.scope)) {
+            ['issues', 'pulls', 'queue'].includes(message.board) && ['all', 'project'].includes(message.scope)) {
           const view = workViews.get(ws);
           if (!view.focus) return;
           if (message.scope === 'all') view.across.add(message.board);
           else view.across.delete(message.board);
           if (message.board === 'issues') send(ws, { t: 'gh.issues', state: issueState(ws) });
+          else if (message.board === 'pulls') send(ws, { t: 'gh.pulls', state: pullState(ws) });
           else send(ws, { t: 'queue', state: queueState(ws) });
         } else if (message?.t === 'gh.refresh') {
           void issues?.refresh();
+          void pulls?.refresh();
         } else if (typeof message?.t === 'string' &&
             /^(gh\.|queue\.|worker\.|term\.|station\.|chat$|floor\.)/.test(message.t)) {
           send(ws, { t: 'toast', level: 'info', text: 'Read-only trial. Manage agents in Raft.' });

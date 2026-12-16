@@ -2,6 +2,7 @@ import './services.css';
 import type { ServiceInfo, ServicesState } from '../../shared/protocol';
 import { store } from '../state';
 import { h, openModal, timeAgo } from './dom';
+import { openRaftServices } from './raft-services';
 import { copy, copyButton, guessOs, openCommand, OS_LABEL, type Os } from './team';
 
 /** Whether this page came over the office's Tailscale network, where every server has its own link. */
@@ -44,6 +45,7 @@ function describe(svc: ServiceInfo): { who: string; color: string; branch?: stri
 }
 
 export function openServices() {
+  if (store.services.raftVps) return openRaftServices();
   let os = guessOs();
   let picked: number | null = null;
   let copied: number | null = null;

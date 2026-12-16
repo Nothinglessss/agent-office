@@ -135,11 +135,11 @@ function card(n: number, title: string, meta: (Node | string)[], i: number, oncl
 
 export function openBoard(kind: 'issues' | 'pulls', net: Net, actions: BoardActions) {
   const body = h('div.body');
-  const scope = createRaftBoardScope('issues');
+  const scope = createRaftBoardScope(kind);
   const status = h('span.board-status');
   const refresh = h('button.btn', { title: 'Refresh from GitHub', onclick: () => net.send({ t: 'gh.refresh' }) }, '🔄 Refresh');
   const close = h('button.btn.close', { 'aria-label': 'Close' }, '✕');
-  const el = h('div.modal.board', { role: 'dialog', 'aria-label': kind === 'issues' ? 'Issues board' : 'Pull requests board' }, h('header', {}, h('h2', {}, kind === 'issues' ? '📌 Issues' : '🔀 Pull Requests'), status, kind === 'issues' ? scope.select : null, refresh, close), body);
+  const el = h('div.modal.board', { role: 'dialog', 'aria-label': kind === 'issues' ? 'Issues board' : 'Pull requests board' }, h('header', {}, h('h2', {}, kind === 'issues' ? '📌 Issues' : '🔀 Pull Requests'), status, scope.select, refresh, close), body);
 
   const filters = loadFilters(kind);
   /** What each column's filter box holds (column key → text), for as long as the board is open. */
@@ -253,7 +253,7 @@ export function openBoard(kind: 'issues' | 'pulls', net: Net, actions: BoardActi
   const render = () => {
     const st = kind === 'issues' ? store.issues : store.pulls;
     updateStatus();
-    scope.update(kind === 'issues' ? st.workView : undefined);
+    scope.update(st.workView);
     // Every refresh rebuilds the columns, so note how far each was scrolled and put it back afterwards,
     // and keep focus (and the caret, in a filter box) on the header, label toggle or box it was on.
     const scrolled = [...body.querySelectorAll('.column > ul')].map((ul) => ul.scrollTop);
@@ -301,7 +301,7 @@ export function openBoard(kind: 'issues' | 'pulls', net: Net, actions: BoardActi
               ],
               i,
               () => openPull(it, net, actions),
-              () => openLabels('pull', it, net),
+              st.readOnly ? undefined : () => openLabels('pull', it, net),
             );
           }),
         );
