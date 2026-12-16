@@ -22,7 +22,7 @@ function disposeModel(scene: THREE.Object3D) {
   for (const texture of textures) texture.dispose();
 }
 
-export function attachWorkerAvatar(body: THREE.Group, defaultLook: THREE.Group): () => void {
+export function attachWorkerAvatar(body: THREE.Group, defaultLook: THREE.Group, onLoad: () => void): () => void {
   let avatar: THREE.Group | undefined;
   let disposed = false;
   void new GLTFLoader().loadAsync('/raft-avatar.glb').then(({ scene }) => {
@@ -41,6 +41,7 @@ export function attachWorkerAvatar(body: THREE.Group, defaultLook: THREE.Group):
     avatar.add(scene);
     body.add(avatar);
     defaultLook.visible = false;
+    onLoad();
   }).catch(() => { /* Keep the default worker if the optional model cannot load. */ });
 
   return () => {

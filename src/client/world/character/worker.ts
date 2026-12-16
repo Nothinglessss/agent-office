@@ -100,6 +100,7 @@ export class Worker {
   private mutterT = 0;
   private label = '';
   private removeAvatar?: () => void;
+  private avatarLoaded = false;
 
   constructor(
     name: string,
@@ -135,7 +136,10 @@ export class Worker {
 
     this.rig = { root: this.root, body: this.body, skin: this.skin, armL: this.armL, armR: this.armR, feet: this.feet, pupils: this.pupils, bulb: this.bulb, bulbMesh: this.bulbMesh, props: [this.papers.group, this.globe.group] };
     this.setName(name);
-    if (customAvatar) this.removeAvatar = attachWorkerAvatar(this.body, defaultLook);
+    if (customAvatar) this.removeAvatar = attachWorkerAvatar(this.body, defaultLook, () => {
+      this.avatarLoaded = true;
+      undress(this.outfit);
+    });
   }
 
   /** Where the globe floats, in its own space: beside its laptop, where the card over its head doesn't hide it. */
@@ -159,6 +163,7 @@ export class Worker {
     if (theme === this.costume) return;
     this.costume = theme;
     undress(this.outfit);
+    if (this.avatarLoaded) return;
     dressUp(this.rig, theme, this.color, this.outfit);
     // An elf's hat goes on over the coif.
     if (this.garb) this.garb.cap.visible = theme !== 'christmas';
