@@ -22,3 +22,20 @@ Magpie's opt-in masking acts on requests **through its inference gateway**. It d
 Keep Raft as the session authority. A narrow SSH-side resolver can accept the stable Raft agent identity, resolve its latest runtime session at use time and hold the native ID server-side. That removes hand-maintained mappings and keeps transcripts, raw IDs and environment variables out of the shared viewer. Use a read-only view or an isolated snapshot while Raft owns an active session.
 
 If a unified history viewer or gateway masking is useful later, test a pinned, attested Magpie build in an isolated account on copied fixtures. Check that it lists the exact AGY and Codex fixture sessions, distinguishes two conversations in the same workspace, and leaves source files unchanged. Validate masking with a synthetic environment value on routed and direct requests, and separately check that an SSH-side viewer or subprocess receives only its explicitly allowed environment variables. [Signed release documentation](https://usemagpie.ai/docs/start)
+
+## Isolated masking pilot
+
+On New Server we verified the GitHub Actions attestation for the pinned Magpie v0.1.6631 Linux CLI and ran it with a throwaway home, no external network, and a mock upstream on the same isolated loopback interface. The test scope had a 384 MiB memory cap and one CPU. Gateway recording and the optional local masking model were off. The fixture used synthetic values only.
+
+| Test | Result |
+| --- | --- |
+| Default token rules | A synthetic API token reached the mock provider with masking off. With rules enabled it was masked on both OpenAI Chat and Responses requests. |
+| Arbitrary values | An opaque synthetic environment value passed the default rules. An explicit word rule masked it. |
+| Codex streaming | A real Codex CLI turn completed through Magpie against the mock Responses provider. Both synthetic values were absent from the upstream requests and restored in the local CLI reply. |
+| Blocking and outage | An explicit block returned HTTP 400 with zero upstream requests. A stopped gateway caused a local connection failure with zero upstream requests. A missing masker inside a running gateway was covered by source review. |
+| Local files | No recorded conversation archive was created. The full synthetic values were absent from the inspected gateway log and usage files. |
+| Resource sample | Peak gateway RSS was 99.3 MiB. In 20 serial local Chat requests, the direct median/p95 was 0.65/1.04 ms, and the masked gateway median/p95 was 4.70/9.38 ms. These loopback numbers describe the fixture, without provider network latency. |
+
+The rules-only Codex pilot supports evaluating Magpie as an additional control. Production Raft provider routing, AGY gateway coverage, and performance under concurrent load remain unverified. The test changed no live provider configuration.
+
+Raft pilot task: #agent-office:#5. Approval message: a3b39516.
