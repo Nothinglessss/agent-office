@@ -87,3 +87,52 @@ body:has(#modal-root > .backdrop) .raft-roster { visibility: hidden; }
   resize: vertical;
 }
 .raft-live-request-actions { display: flex; align-items: center; gap: .75rem; }
+
+.raft-codex-tabs {
+  display: flex;
+  gap: .25rem;
+  padding: .55rem .9rem 0;
+  border-bottom: 1px solid #9cabc8;
+}
+.raft-codex-tabs [role="tab"] {
+  border: 0;
+  border-radius: .35rem .35rem 0 0;
+  padding: .5rem .75rem;
+  color: #425477;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+.raft-codex-tabs [role="tab"][aria-selected="true"] {
+  box-shadow: inset 0 -3px #35548e;
+  color: #20314d;
+  background: #ecf1fa;
+  font-weight: 700;
+}
+.raft-codex-tabs [role="tab"]:focus-visible { outline: 2px solid #35548e; outline-offset: -3px; }
+.raft-codex-pane[hidden] { display: none; }
+.raft-codex-pane > details { margin: 0 1rem .85rem; }
+.raft-codex-native { padding: .65rem 1rem; }
+.raft-native-status { font-weight: 650; }
+.raft-native-events {
+  max-height: min(36vh, 18rem);
+  padding: 0;
+  margin: .75rem 0;
+  overflow: auto;
+  list-style: none;
+}
+.raft-native-event {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .25rem .7rem;
+  padding: .55rem .45rem;
+  border-bottom: 1px solid #d2d9e7;
+  color: #20314d;
+}
+.raft-native-event time, .raft-native-duration {
+  white-space: nowrap;
+  color: #485679;
+  font-variant-numeric: tabular-nums;
+}
+.raft-native-duration { margin-inline-start: auto; }
