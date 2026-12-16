@@ -20,6 +20,8 @@ const publicDir = resolve(base, '../../dist/public');
 const welcome = JSON.parse(await readFile(resolve(base, 'welcome.json'), 'utf8'));
 const raft = process.argv[2] ?? 'raft';
 const sessionAgents = process.env.RAFT_OFFICE_SESSION_AGENTS;
+const avatarModel = process.env.RAFT_OFFICE_AVATAR_GLB;
+const avatarHandle = avatarModel && process.env.RAFT_OFFICE_AVATAR_HANDLE;
 const taskChannel = process.env.RAFT_OFFICE_TASK_CHANNEL;
 const raftServerSlug = process.env.RAFT_OFFICE_SERVER_SLUG;
 const tasksUrl = raftServerSlug && /^[a-z0-9-]+$/.test(raftServerSlug)
@@ -45,7 +47,7 @@ const minReadGapMs = 5000;
 const harnessStatePath = resolve(process.env.RAFT_OFFICE_HARNESS_STATE ??
   resolve(homedir(), '.codex/semantic-development/v34-state.json'));
 let snapshot = { schemaVersion: 1, agents: [], observedAt: null, feedHealth: 'stale' };
-const projectDesks = createDeskProjection();
+const projectDesks = createDeskProjection(avatarHandle);
 const rosterStream = createRosterStream(snapshot);
 setInterval(() => rosterStream.keepAlive(), 20000).unref();
 
@@ -200,6 +202,12 @@ const mimes = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
   '.webp': 'image/webp', '.jpg': 'image/jpeg', '.glb': 'model/gltf-binary',
   '.woff2': 'font/woff2', '.wasm': 'application/wasm' };
 const viewFiles = new Map([['/raft-view.js', 'raft-view.js'], ['/raft-view.css', 'raft-view.css']]);
+const avatarFiles = new Map();
+if (avatarHandle) {
+  avatarFiles.set('/raft-avatar.glb', resolve(avatarModel));
+  const preview = process.env.RAFT_OFFICE_AVATAR_PREVIEW;
+  if (preview) avatarFiles.set('/raft-avatar-preview.png', resolve(preview));
+}
 
 const server = createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -236,15 +244,16 @@ const server = createServer(async (req, res) => {
         .end(req.method === 'HEAD' ? '' : JSON.stringify(body));
     }
     const viewFile = viewFiles.get(path);
+    const avatarFile = avatarFiles.get(path);
     const entry = path === '/' ? 'index.html' : path === '/lite' ? 'lite.html' : null;
-    const file = viewFile ? resolve(base, viewFile) : resolve(publicDir, entry ?? `.${path}`);
-    if (!viewFile && !file.startsWith(publicDir + sep)) return res.writeHead(404).end();
+    const file = avatarFile ?? (viewFile ? resolve(base, viewFile) : resolve(publicDir, entry ?? `.${path}`));
+    if (!avatarFile && !viewFile && !file.startsWith(publicDir + sep)) return res.writeHead(404).end();
     if (!(await stat(file)).isFile()) return res.writeHead(404).end();
     let body = await readFile(file);
     if (entry) {
       body = body.toString().replace('</head>', '<link rel="stylesheet" href="/raft-view.css"><script src="/raft-view.js"></script></head>');
     }
-    res.writeHead(200, { 'content-type': mimes[extname(file)] ?? 'application/octet-stream',
+    res.writeHead(200, { 'content-type': mimes[extname(avatarFile ? path : file)] ?? 'application/octet-stream',
       'cache-control': path.startsWith('/assets/') ? 'public, max-age=86400' : 'no-store' });
     res.end(req.method === 'HEAD' ? '' : body);
   } catch {
