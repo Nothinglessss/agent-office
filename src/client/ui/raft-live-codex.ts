@@ -1,10 +1,12 @@
 import { h } from './dom';
+import { renderNativeActivity, type NativeActivity } from './raft-native-activity';
 
 type LiveSnapshot = {
   available: boolean;
   active: boolean;
   target?: string;
   serverUrl?: string;
+  activity?: NativeActivity[];
   messages: Array<{ id: string; at: string; author: string; text: string; kind: 'request' | 'reply' }>;
 };
 
@@ -32,9 +34,10 @@ function requestDraft(agent: string, serverUrl: string, target: string) {
     feedback);
 }
 
-export function subscribeRaftLiveCodex(agent: string, panel: HTMLElement): () => void {
-  const status = h('p', { role: 'status' }, 'Connecting to live Codex activity…');
+export function subscribeRaftLiveCodex(agent: string, panel: HTMLElement, native: HTMLElement): () => void {
+  const status = h('p', { role: 'status' }, 'Loading Raft messages…');
   const details = h('div');
+  native.append(h('p', { role: 'status' }, 'Connecting to Codex…'));
   panel.append(status, details);
   let composer: HTMLDetailsElement | undefined;
   const controller = new AbortController();
@@ -49,9 +52,9 @@ export function subscribeRaftLiveCodex(agent: string, panel: HTMLElement): () =>
     const oldLog = details.querySelector('ol');
     const scrollPosition = oldLog?.scrollTop ?? 0;
     const wasAtEnd = !oldLog || oldLog.scrollHeight - scrollPosition - oldLog.clientHeight < 40;
-    status.textContent = snapshot.available
-      ? snapshot.active ? 'Codex is working on this Raft thread' : 'Waiting for the next request in this Raft thread'
-      : 'Live Codex activity is unavailable';
+    status.textContent = snapshot.available ? '' : 'No live Raft conversation is connected for this desk.';
+    status.hidden = snapshot.available;
+    renderNativeActivity(native, snapshot.available, snapshot.active, snapshot.target, snapshot.activity ?? []);
     const content: HTMLElement[] = [];
     if (snapshot.available && snapshot.target) {
       content.push(h('p', { class: 'raft-live-scope' }, snapshot.target));
@@ -69,7 +72,7 @@ export function subscribeRaftLiveCodex(agent: string, panel: HTMLElement): () =>
             h('div', { class: 'raft-live-meta' }, h('strong', {}, `@${message.author}`), h('time', { datetime: message.at }, time)),
             h('p', {}, message.text));
         });
-        content.push(h('ol', { class: 'raft-live-messages', 'aria-label': 'Recent Raft messages seen by Codex' }, ...messages));
+        content.push(h('ol', { class: 'raft-live-messages', 'aria-label': 'Recent Raft messages' }, ...messages));
       }
     }
     details.replaceChildren(...content);
@@ -84,7 +87,7 @@ export function subscribeRaftLiveCodex(agent: string, panel: HTMLElement): () =>
         signal: controller.signal, cache: 'no-store',
       });
       if (response.status === 404) {
-        panel.hidden = true;
+        render({ available: false, active: false, messages: [] });
         return;
       }
       if (!response.ok) throw new Error('Live activity is unavailable');

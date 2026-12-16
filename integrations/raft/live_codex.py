@@ -6,9 +6,11 @@ import re
 
 from resolve_session import canonical_uuid, read_binding, verify_codex
 
-MAX_TAIL = 1024 * 1024
+MAX_TAIL = 2 * 1024 * 1024
 UUID = r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}"
 STAMP = r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\dZ"
+
+
 
 def cli_outputs(payload):
     parts = payload.get("output")
@@ -38,15 +40,30 @@ def project(records, target):
     receipt = re.compile(rf'^Message sent to {literal}\. Message ID: ({UUID})\.', re.MULTILINE)
     read = re.compile(rf' inbox read --target ["\']{literal}["\'](?:`|\s)')
     messages = {}
+    activity = []
     read_calls = set()
-    active = False
-    current_turn = False
+    turn_open = False
+    source = None
+    reported_tool = False
 
-    def add_inbound(text):
-        nonlocal active
+    def note(kind, record, message, duration=None):
+        timestamp = record.get("timestamp")
+        if not message or not isinstance(timestamp, str):
+            return
+        event = {"kind": kind, "at": timestamp, "source": message}
+        if isinstance(duration, int) and not isinstance(duration, bool) and duration >= 0:
+            event["durationMs"] = duration
+        activity.append(event)
+
+    def add_inbound(text, record):
+        nonlocal source
         for identifier in inbound.findall(text):
-            active = active or (current_turn and identifier[:8] not in messages)
-            messages[identifier[:8]] = "request"
+            short_id = identifier[:8]
+            if short_id not in messages:
+                if turn_open:
+                    source = short_id
+                note("request", record, short_id)
+            messages[short_id] = "request"
 
     for record in records:
         if not isinstance(record, dict):
@@ -56,16 +73,32 @@ def project(records, target):
             continue
         kind = payload.get("type")
         if record.get("type") == "event_msg":
-            if kind in ("task_started", "task_complete", "turn_aborted"):
-                current_turn = kind == "task_started"
-                active = False
+            if kind == "task_started":
+                turn_open = True
+                source = None
+                reported_tool = False
+            if kind in ("task_complete", "turn_aborted"):
+                outcome = "interrupted" if kind == "turn_aborted" else ("failed" if payload.get("error") else "completed")
+                note(outcome, record, source, payload.get("duration_ms"))
+                turn_open = False
+                source = None
             if kind == "user_message" and isinstance(payload.get("message"), str):
                 text = payload["message"]
                 if inbound.match(text):
-                    add_inbound(text.split("\n", 1)[0])
+                    add_inbound(text.split("\n", 1)[0], record)
             continue
         if record.get("type") != "response_item":
             continue
+        if kind == "message" and payload.get("role") == "user":
+            for part in payload.get("content", ()):
+                if not isinstance(part, dict) or part.get("type") != "input_text":
+                    continue
+                text = part.get("text")
+                if isinstance(text, str) and inbound.match(text):
+                    add_inbound(text.split("\n", 1)[0], record)
+        if kind in ("function_call", "custom_tool_call") and source and not reported_tool:
+            note("tool", record, source)
+            reported_tool = True
         if kind == "custom_tool_call" and payload.get("name") == "exec":
             command = payload.get("input")
             if isinstance(command, str) and read.search(command):
@@ -76,12 +109,18 @@ def project(records, target):
             read_calls.discard(call_id)
             for output in cli_outputs(payload):
                 if is_read:
-                    add_inbound(output)
+                    add_inbound(output, record)
                 for identifier in receipt.findall(output):
-                    messages[identifier[:8]] = "reply"
-    return {"active": active, "candidates": [
-        {"id": identifier, "kind": kind} for identifier, kind in list(messages.items())[-20:]
-    ]}
+                    short_id = identifier[:8]
+                    if short_id not in messages:
+                        note("reply", record, short_id)
+                    messages[short_id] = "reply"
+    return {
+        "activeSource": source,
+        "candidates": [{"id": identifier, "kind": kind}
+                       for identifier, kind in list(messages.items())[-20:]],
+        "activity": activity[-30:],
+    }
 
 
 def read_records(rollout):

@@ -13,8 +13,14 @@ test('live Codex only displays canonical messages from the approved channel thre
     handle: 'Carnation', target, serverUrl: 'https://app.raft.build/s/test',
     isPublic: (channel: string) => visible && channel === '#agent-office',
     read: async () => ({
-      available: true, target, active: true,
+      available: true, target, activeSource: '11111111',
       candidates: [{ id: '11111111', kind: 'request' }, { id: '22222222', kind: 'reply' }],
+      activity: [
+        { at: '2026-12-16T09:45:18.000Z', kind: 'request', source: '11111111', text: 'native raw content' },
+        { at: '2026-12-16T09:45:19.000Z', kind: 'tool', source: '11111111', command: 'private tool command' },
+        { at: '2026-12-16T09:45:20.000Z', kind: 'reply', source: '22222222' },
+        { at: '2026-12-16T09:45:21.000Z', kind: 'unknown', source: '11111111' },
+      ],
     }),
     resolveMessage: async (id: string) => {
       calls++;
@@ -24,16 +30,20 @@ test('live Codex only displays canonical messages from the approved channel thre
     },
   });
   assert.equal(await get('Oscar'), null);
-  assert.deepEqual(await get('Carnation'), { available: false, active: false, messages: [] });
+  assert.deepEqual(await get('Carnation'), { available: false, active: false, messages: [], activity: [] });
   assert.equal(calls, 0);
   visible = true;
   const [first, second] = await Promise.all([get('Carnation'), get('Carnation')]);
   assert.deepEqual(first, second);
   assert.equal(calls, 2);
   assert.equal(first.active, true);
+  assert.deepEqual(first.activity, [
+    { at: '2026-12-16T09:45:18.000Z', kind: 'request' },
+    { at: '2026-12-16T09:45:19.000Z', kind: 'tool' },
+  ]);
   assert.deepEqual(first.messages.map((item: { text: string }) => item.text), ['What changed?\nIs the queue live?']);
   visible = false;
-  assert.deepEqual(await get('Carnation'), { available: false, active: false, messages: [] });
+  assert.deepEqual(await get('Carnation'), { available: false, active: false, messages: [], activity: [] });
 });
 
 test('live Codex rejects an unrelated sender and masks credential-shaped text', () => {

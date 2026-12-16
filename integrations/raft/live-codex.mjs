@@ -19,9 +19,26 @@ export function parseLiveMessage(text, candidate, target, handle) {
   };
 }
 
+const sourceKinds = { request: 'request', tool: 'request', completed: 'request', failed: 'request', interrupted: 'request', reply: 'reply' };
+
+function publicActivity(events, cache) {
+  if (!Array.isArray(events)) return [];
+  return events.flatMap(event => {
+    if (!event || !Object.hasOwn(sourceKinds, event.kind)) return [];
+    if (cache.get(event.source)?.kind !== sourceKinds[event.kind]) return [];
+    if (typeof event.at !== 'string' ||
+        !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(event.at)) return [];
+    return [{
+      at: event.at, kind: event.kind,
+      ...(Number.isSafeInteger(event.durationMs) && event.durationMs >= 0
+        ? { durationMs: event.durationMs } : {}),
+    }];
+  }).slice(-18);
+}
+
 export function createLiveCodex({ handle, target, isPublic, read, resolveMessage, serverUrl }) {
   const enabled = /^[A-Za-z0-9_-]+$/.test(handle ?? '') && /^#[a-z0-9-]+:[a-f0-9]{8}$/.test(target ?? '');
-  const empty = { available: false, active: false, messages: [] };
+  const empty = { available: false, active: false, messages: [], activity: [] };
   const cache = new Map();
   let reading;
   let recent;
@@ -42,7 +59,8 @@ export function createLiveCodex({ handle, target, isPublic, read, resolveMessage
       cache.set(row.id, parseLiveMessage(text, row, target, handle));
     }
     return {
-      available: true, active: value.active === true, target, serverUrl,
+      available: true, active: cache.get(value.activeSource)?.kind === 'request', target, serverUrl,
+      activity: publicActivity(value.activity, cache),
       messages: candidates.map(row => cache.get(row.id)).filter(Boolean)
         .sort((a, b) => a.at.localeCompare(b.at)),
     };
