@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import re
 
+from codex_threads import display_item, safe_text
 from resolve_session import canonical_uuid, read_binding, verify_codex
 
 MAX_TAIL = 2 * 1024 * 1024
@@ -31,7 +32,7 @@ def cli_outputs(payload):
     return results
 
 
-def project(records, target):
+def project(records, target, *, history=False):
     literal = re.escape(target)
     inbound = re.compile(
         rf"^\[target={literal} msg=([a-f0-9]{{8}}|{UUID}) time={STAMP} type=human\]",
@@ -39,31 +40,60 @@ def project(records, target):
     )
     receipt = re.compile(rf'^Message sent to {literal}\. Message ID: ({UUID})\.', re.MULTILINE)
     read = re.compile(rf' inbox read --target ["\']{literal}["\'](?:`|\s)')
+    history_entry = re.compile(
+        rf"^\[\d+/\d+ seq=\d+ msg=({UUID}) time={STAMP} type=human\]",
+        re.MULTILINE,
+    )
+    history_read = re.compile(rf' message read --target ["\']{literal}["\'](?:`|\s)')
     messages = {}
     activity = []
-    read_calls = set()
+    candidate_limit = 80 if history else 20
+    event_limit = 160 if history else 30
+    read_calls = {}
     turn_open = False
     source = None
     reported_tool = False
+    direct = None
+    mixed = False
+    summaries = []
 
-    def note(kind, record, message, duration=None):
+    def show_summaries():
+        if direct and not mixed:
+            for record, text in summaries:
+                note("summary", record, direct, text=text)
+        summaries.clear()
+
+    def note(kind, record, message, duration=None, text=None):
         timestamp = record.get("timestamp")
         if not message or not isinstance(timestamp, str):
             return
         event = {"kind": kind, "at": timestamp, "source": message}
         if isinstance(duration, int) and not isinstance(duration, bool) and duration >= 0:
             event["durationMs"] = duration
+        if text is not None:
+            event["text"] = text
         activity.append(event)
 
-    def add_inbound(text, record):
+    def add_inbound(ids, record):
         nonlocal source
-        for identifier in inbound.findall(text):
+        for identifier in ids:
             short_id = identifier[:8]
             if short_id not in messages:
                 if turn_open:
                     source = short_id
                 note("request", record, short_id)
             messages[short_id] = "request"
+
+    def direct_input(text, record):
+        nonlocal direct, mixed
+        match = inbound.match(text)
+        if match:
+            identifier = match[1][:8]
+            mixed = mixed or (direct is not None and direct != identifier)
+            direct = identifier
+            add_inbound([identifier], record)
+        elif history:
+            mixed = True
 
     for record in records:
         if not isinstance(record, dict):
@@ -74,19 +104,29 @@ def project(records, target):
         kind = payload.get("type")
         if record.get("type") == "event_msg":
             if kind == "task_started":
+                summaries.clear()
+                direct = None
+                mixed = False
                 turn_open = True
                 source = None
                 reported_tool = False
             if kind in ("task_complete", "turn_aborted"):
                 outcome = "interrupted" if kind == "turn_aborted" else ("failed" if payload.get("error") else "completed")
+                show_summaries()
                 note(outcome, record, source, payload.get("duration_ms"))
                 turn_open = False
                 source = None
             if kind == "user_message" and isinstance(payload.get("message"), str):
                 text = payload["message"]
-                if inbound.match(text):
-                    add_inbound(text.split("\n", 1)[0], record)
-            continue
+                direct_input(text, record)
+        if history and turn_open:
+            entry = display_item(record)
+            if entry and entry[0] == "Reasoning summary" and entry[1]:
+                text = safe_text(entry[1])
+                if text and not re.search(r"dm:@|\[target=|#[a-z0-9-]+:", text, re.IGNORECASE):
+                    if all(previous != text for _, previous in summaries):
+                        summaries.append((record, text))
+                        del summaries[:-25]
         if record.get("type") != "response_item":
             continue
         if kind == "message" and payload.get("role") == "user":
@@ -94,22 +134,24 @@ def project(records, target):
                 if not isinstance(part, dict) or part.get("type") != "input_text":
                     continue
                 text = part.get("text")
-                if isinstance(text, str) and inbound.match(text):
-                    add_inbound(text.split("\n", 1)[0], record)
+                if isinstance(text, str):
+                    direct_input(text, record)
         if kind in ("function_call", "custom_tool_call") and source and not reported_tool:
             note("tool", record, source)
             reported_tool = True
         if kind == "custom_tool_call" and payload.get("name") == "exec":
             command = payload.get("input")
-            if isinstance(command, str) and read.search(command):
-                read_calls.add(payload.get("call_id"))
+            if isinstance(command, str) and isinstance(payload.get("call_id"), str):
+                if read.search(command):
+                    read_calls[payload["call_id"]] = inbound
+                elif history and history_read.search(command):
+                    read_calls[payload["call_id"]] = history_entry
         if kind == "custom_tool_call_output":
             call_id = payload.get("call_id")
-            is_read = call_id in read_calls
-            read_calls.discard(call_id)
+            reader = read_calls.pop(call_id, None) if isinstance(call_id, str) else None
             for output in cli_outputs(payload):
-                if is_read:
-                    add_inbound(output, record)
+                if reader:
+                    add_inbound(reader.findall(output), record)
                 for identifier in receipt.findall(output):
                     short_id = identifier[:8]
                     if short_id not in messages:
@@ -118,20 +160,25 @@ def project(records, target):
     return {
         "activeSource": source,
         "candidates": [{"id": identifier, "kind": kind}
-                       for identifier, kind in list(messages.items())[-20:]],
-        "activity": activity[-30:],
+                       for identifier, kind in list(messages.items())[-candidate_limit:]],
+        "activity": activity[-event_limit:],
     }
 
 
-def read_records(rollout):
+def read_records(rollout, limit=MAX_TAIL):
     with rollout.open("rb") as stream:
         size = stream.seek(0, 2)
-        if size > MAX_TAIL:
-            stream.seek(size - MAX_TAIL)
-            stream.readline(MAX_TAIL)
+        if size > limit:
+            stream.seek(size - limit)
+            stream.readline(limit)
         else:
             stream.seek(0)
-        for line in stream.read(MAX_TAIL).splitlines():
+        remaining = size - stream.tell()
+        while remaining > 0:
+            line = stream.readline(remaining)
+            if not line or not line.endswith(b"\n"):
+                break
+            remaining -= len(line)
             try:
                 yield json.loads(line)
             except ValueError:

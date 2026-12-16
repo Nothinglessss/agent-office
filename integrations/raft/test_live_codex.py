@@ -43,5 +43,26 @@ class LiveCodexTests(unittest.TestCase):
         })
 
 
+    def test_browser_history_only_exports_visible_summaries_for_completed_scoped_turns(self):
+        public = f"[target={TARGET} msg=abcdef12 time=2026-12-16 10:24:00Z type=human] @owner: Check it"
+        private = "[target=dm:@private msg=12345678 time=2026-12-16 10:24:00Z type=human]"
+        visible = item("reasoning", summary=[{"type": "summary_text", "text": "Checked the office view"}],
+                       content=[{"type": "reasoning_text", "text": "raw analysis must stay local"}])
+        mixed = item("reasoning", summary=[{"type": "summary_text", "text": "mixed turn"}])
+        records = [
+            event("task_started"), event("user_message", message=public), visible,
+            event("item_completed", item={"type": "Reasoning", "summary_text": ["Checked the office view"],
+                                         "raw_content": ["private reasoning"]}),
+            event("task_complete"),
+            event("task_started"), event("user_message", message=public), mixed,
+            event("user_message", message=private), event("task_complete"),
+            event("task_started"), event("user_message", message=public), mixed,
+        ]
+        summaries = [entry for entry in project(records, TARGET, history=True)["activity"]
+                     if entry["kind"] == "summary"]
+        self.assertEqual(summaries, [{"kind": "summary", "at": AT, "source": "abcdef12",
+                                      "text": "Checked the office view"}])
+
+
 if __name__ == "__main__":
     unittest.main()

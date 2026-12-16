@@ -105,7 +105,7 @@ agent-office
 
 ### Raft roster viewer
 
-Run the [read-only Raft viewer](docs/raft-viewer.md) to show Raft-managed agents at Agent Office desks and public GitHub issues on the Issues board, and an approved Raft channel’s tasks on the queue wall. The optional desk panel switches between native Codex activity and messages in an approved Raft thread. The [SSH thread viewer](docs/raft-session-resolver.md) opens the agent’s saved Codex threads in a read-only terminal.
+Run the [read-only Raft viewer](docs/raft-viewer.md) to show Raft-managed agents at Agent Office desks and public GitHub issues on the Issues board, and an approved Raft channel’s tasks on the queue wall. In the desk’s Codex IDE panel, select a saved Codex thread to read its verified requests, replies, turn activity, and any saved user-visible reasoning summaries. Switch to Raft messages for the approved conversation and request draft.
 
 ## Deploy to AWS (EC2)
 
