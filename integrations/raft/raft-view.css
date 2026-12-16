@@ -22,4 +22,5 @@
 .raft-roster [data-state="working"] { color: #ffd083; }
 .raft-roster :is([data-state="online"], [data-state="idle"]) { color: #8ae1b7; }
 .raft-roster :is([data-state="blocked"], [data-state="error"]) { color: #ffa9cb; }
+.raft-roster nav { display: flex; flex-wrap: wrap; gap: .4rem .9rem; }
 .raft-roster a { color: #b2ceff; }
