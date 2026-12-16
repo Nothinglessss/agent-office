@@ -16,6 +16,18 @@ const base = fileURLToPath(new URL('.', import.meta.url));
 const publicDir = resolve(base, '../../dist/public');
 const welcome = JSON.parse(await readFile(resolve(base, 'welcome.json'), 'utf8'));
 const raft = process.argv[2] ?? 'raft';
+const sessionAgents = process.env.RAFT_OFFICE_SESSION_AGENTS;
+async function readSessionLabels() {
+  if (!sessionAgents) return {};
+  try {
+    const { stdout } = await exec('python3', [resolve(base, 'raft-office-session'), '--viewer', '--agents', sessionAgents], {
+      timeout: 3500, maxBuffer: 16 * 1024,
+    });
+    return JSON.parse(stdout);
+  } catch {
+    return {};
+  }
+}
 const port = Number(process.env.RAFT_OFFICE_PORT ?? 48600);
 const allowedHosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
 const sockets = new WebSocketServer({ noServer: true, maxPayload: 16384 });
@@ -62,14 +74,22 @@ async function refresh() {
   lastReadStartedAt = Date.now();
   const priorWorkers = projectDesks(snapshot);
   try {
-    const { stdout } = await exec(raft, ['server', 'info', '--agents'], {
-      timeout: 8000, maxBuffer: 128 * 1024,
+    const [{ stdout }, labels] = await Promise.all([
+      exec(raft, ['server', 'info', '--agents'], { timeout: 8000, maxBuffer: 128 * 1024 }),
+      readSessionLabels(),
+    ]);
+    const agents = parseRoster(stdout).map(agent => {
+      const label = Object.hasOwn(labels, agent.handle) ? labels[agent.handle] : undefined;
+      return agent.accountState === 'active' && label ? { ...agent, sessionLabel: label } : agent;
     });
-    const agents = parseRoster(stdout);
     snapshot = { schemaVersion: 1, agents, observedAt: new Date().toISOString(), feedHealth: 'fresh' };
   } catch {
     if (snapshot.feedHealth !== 'stale' || snapshot.observedAt === null) console.error('Raft roster refresh failed');
-    snapshot = { ...snapshot, feedHealth: 'stale' };
+    snapshot = {
+      ...snapshot,
+      agents: snapshot.agents.map(({ sessionLabel: _, ...agent }) => agent),
+      feedHealth: 'stale',
+    };
   } finally {
     const workers = projectDesks(snapshot);
     const ids = new Set(workers.map(({ id }) => id));
@@ -152,6 +172,7 @@ server.on('upgrade', (req, socket, head) => {
     const workers = projectDesks(snapshot);
     send(ws, {
       ...welcome,
+      project: { ...welcome.project, raftViewer: true },
       issues: issues?.snapshot() ?? welcome.issues,
       floors: [{ ...welcome.floors[0], workers: workers.length,
         busy: workers.filter(({ status }) => status === 'working').length }],

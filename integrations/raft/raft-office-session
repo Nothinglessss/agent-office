@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""List safe Office labels, or verify one saved session from an SSH shell."""
+
+import argparse
+import json
+from pathlib import Path
+import re
+import os
+import sqlite3
+
+from resolve_session import resolve_session
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("handle", nargs="?")
+parser.add_argument("--viewer", action="store_true")
+parser.add_argument("--agents", type=Path, default=Path.home() / ".config/agent-office-viewer/session-agents.json")
+args = parser.parse_args()
+if args.viewer == bool(args.handle):
+    parser.error("Specify a handle or --viewer")
+
+try:
+    agents = json.loads(args.agents.read_text())
+    if not isinstance(agents, dict) or not all(
+        re.fullmatch(r"[A-Za-z0-9_-]+", handle) and isinstance(agent_id, str)
+        for handle, agent_id in agents.items()
+    ):
+        raise ValueError("Invalid agent map")
+    if args.handle and args.handle not in agents:
+        raise ValueError("Agent is not configured")
+except (OSError, ValueError) as error:
+    parser.error(str(error) if isinstance(error, ValueError) else "Office session map is unavailable")
+
+home = Path.home()
+codex = Path(os.environ.get("CODEX_HOME") or home / ".codex").expanduser().resolve()
+labels = {}
+for handle in (agents if args.viewer else [args.handle]):
+    try:
+        info = resolve_session(agents[handle], home / ".raft", codex, home / ".gemini/antigravity-cli")
+    except (OSError, ValueError, sqlite3.Error):
+        if args.viewer:
+            continue
+        parser.error("No verified local session for that agent")
+    if not args.viewer:
+        print(json.dumps(info, indent=2))
+        break
+    if info["runtime"] == "antigravity":
+        labels[handle] = "Antigravity (AGY)"
+    else:
+        labels[handle] = "Codex IDE" if info.get("client") == "vscode" else "Codex"
+if args.viewer:
+    print(json.dumps(labels))

@@ -345,6 +345,12 @@ export function installWorkerActions(ctx: Ctx, core: CoreState, parts: WorkerAct
 
   function deskHint(deskId: string): Hint {
     const w = store.workerAtDesk(deskId);
+    if (store.project?.raftViewer) {
+      const label = w?.raft?.sessionLabel ?? 'Raft agent';
+      return w
+        ? { k: `raft|${w.id}|${label}|${w.status}`, parts: [h('span.title', {}, `${w.name} · ${label}`), key('E', 'View session')] }
+        : { k: 'raft-empty-desk', parts: [h('span.title', {}, 'Free desk')] };
+    }
     if (!w && plan().byId.get(deskId)?.room) return { k: 'room', parts: [h('span.title', {}, `🤝 ${plan().byId.get(deskId)!.label} · free`), key('E', 'Call a meeting')] };
     // The sign over it, if it has one, and L to hang one (or change it).
     const sign = store.floorPlan.labels[deskId]?.text;
@@ -450,6 +456,10 @@ export function installWorkerActions(ctx: Ctx, core: CoreState, parts: WorkerAct
       if (!it.deskId) return;
       if (key === 'L') return openDeskLabel(net, it.deskId);
       const w = store.workerAtDesk(it.deskId);
+      if (store.project?.raftViewer) {
+        if (w && key === 'E') openWorkerTerminal(w.id);
+        return;
+      }
       // Nobody is hired at the meeting table: a meeting seats its own workers there.
       if (!w && plan().byId.get(it.deskId)?.room) return key === 'E' ? parts.meeting.showMeeting() : undefined;
       if (key === 'B' && !w) return openShell(it.deskId);

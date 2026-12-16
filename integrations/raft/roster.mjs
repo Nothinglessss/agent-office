@@ -42,13 +42,13 @@ export function createDeskProjection() {
     for (const { id } of agents) {
       if (!desks.has(id) && available.length) desks.set(id, available.shift());
     }
-    return agents.flatMap(({ id, handle, runtimeState }) => {
+    return agents.flatMap(({ id, handle, runtimeState, sessionLabel }) => {
       // The stock client renders other status labels in its neutral resting pose.
       const state = feedHealth === 'fresh' ? runtimeState : 'unknown';
       const status = state === 'thinking' ? 'working' : state;
       const desk = desks.get(id);
       if (!desk) return [];
-      return [{ id, kind: 'agent', deskId: `desk-${desk}`, name: `@${handle}`, color: colors[status] ?? colors.starting,
+      return [{ id, raft: sessionLabel ? { sessionLabel } : {}, kind: 'agent', deskId: `desk-${desk}`, name: `@${handle}`, color: colors[status] ?? colors.starting,
         status, acked: true, createdBy: 'Raft', createdAt: 0, cols: 80, rows: 24, viewers: [], viewerIds: [] }];
     });
   };

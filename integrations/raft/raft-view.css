@@ -23,3 +23,16 @@
 .raft-roster :is([data-state="online"], [data-state="idle"]) { color: #8ae1b7; }
 .raft-roster :is([data-state="blocked"], [data-state="error"]) { color: #ffa9cb; }
 .raft-roster a { color: #b2ceff; }
+
+.raft-roster .raft-session-button {
+  justify-self: start;
+  padding: .15rem .5rem;
+  border: 1px solid #829dcc;
+  border-radius: .35rem;
+  background: #283b5b;
+  color: #f3f6fc;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.raft-roster .raft-session-button:focus-visible { outline: 2px solid #b2ceff; outline-offset: 2px; }

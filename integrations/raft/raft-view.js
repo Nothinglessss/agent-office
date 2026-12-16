@@ -35,7 +35,8 @@
       const observed = observedAt ? new Date(observedAt).toLocaleTimeString() : 'never';
       status.textContent = feedHealth === 'stale'
         ? `Raft unavailable · last update ${observed}` : `Read-only · updated ${observed}`;
-      list.replaceChildren(...agents.map(({ handle, runtimeState, computer }) => {
+      const displayed = [...agents].sort((a, b) => Number(Boolean(b.sessionLabel)) - Number(Boolean(a.sessionLabel)));
+      list.replaceChildren(...displayed.map(({ handle, runtimeState, computer, sessionLabel }) => {
         const row = document.createElement('li');
         const name = document.createElement('strong');
         const state = document.createElement('span');
@@ -43,7 +44,19 @@
         state.dataset.state = runtimeState;
         const label = labels[runtimeState] ?? 'Unknown';
         state.textContent = computer ? `${label} · ${computer}` : label;
-        row.append(name, state);
+        row.append(name);
+        if (sessionLabel && feedHealth === 'fresh') {
+          const session = document.createElement('button');
+          session.type = 'button';
+          session.className = 'raft-session-button';
+          session.textContent = sessionLabel;
+          session.setAttribute('aria-label', `Open ${handle}’s ${sessionLabel} session`);
+          session.addEventListener('click', () => document.dispatchEvent(
+            new CustomEvent('raft-office:open-session', { detail: handle }),
+          ));
+          row.append(session);
+        }
+        row.append(state);
         return row;
       }));
     });

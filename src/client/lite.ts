@@ -1,3 +1,4 @@
+import { openRaftSession } from './ui/raft-session';
 // The 2D view (/lite): the office without the 3D, for a phone or a computer the 3D office is too
 // much for. Every worker on the floor and how it's doing, the ones waiting on someone first; its
 // terminal, with the keys a phone's keyboard hasn't got and a box to send it a prompt; and the boards
@@ -141,7 +142,7 @@ function workerCard(w: WorkerInfo): HTMLElement {
   const desk = DESK_BY_ID.get(w.deskId);
   const waiting = waitingOnSomeone(w);
   const asleep = isAsleep(w.status);
-  const badge = w.kind === 'agent' ? modelBadge(w.provider, w.model, w.effort, w.usage?.model) : undefined;
+  const badge = w.kind === 'agent' && !w.raft ? modelBadge(w.provider, w.model, w.effort, w.usage?.model) : undefined;
   const task = w.task?.name ?? w.title ?? (w.prompt ? clip(w.prompt, 90) : undefined);
   // What it's asking, doing or did, in a line.
   const now = w.lost
@@ -154,7 +155,7 @@ function workerCard(w: WorkerInfo): HTMLElement {
           ? w.task?.summary && `✅ ${w.task.summary}`
           : (w.task?.summary ?? w.activity);
   const sub = [
-    w.kind === 'agent' ? `⚙️ ${providerLabel(w.provider, store.project)}${badge ? ` · ${badge}` : ''}` : '🐚 shell',
+    w.raft ? w.raft.sessionLabel ?? 'Raft agent' : w.kind === 'agent' ? `⚙️ ${providerLabel(w.provider, store.project)}${badge ? ` · ${badge}` : ''}` : '🐚 shell',
     desk && (desk.station ? `📌 ${desk.label}` : desk.label),
     w.worktree && `🌿 ${w.worktree.branch}`,
     w.pr && `🔀 PR #${w.pr.number}`,
@@ -165,7 +166,7 @@ function workerCard(w: WorkerInfo): HTMLElement {
     { class: `${w.status}${waiting ? ' waiting' : ''}` },
     h(
       'button.lite-card',
-      { type: 'button', onclick: () => openWorker(w.id), 'aria-label': `${w.name}, ${STATUS_LABEL[w.status] ?? w.status}: open its terminal` },
+      { type: 'button', onclick: () => openWorker(w.id), 'aria-label': `${w.name}, ${STATUS_LABEL[w.status] ?? w.status}: open its ${w.raft ? 'Raft session' : 'terminal'}` },
       h('span.dot', { style: `background:${w.color}` }),
       h(
         'span.lite-info',
@@ -198,7 +199,10 @@ store.on('workers', () => {
   noticeWorkers();
   renderWorkers();
 });
-store.on('project', renderWorkers);
+store.on('project', () => {
+  $('btn-new').hidden = !!store.project?.raftViewer;
+  renderWorkers();
+});
 // "3m ago" moves on by itself.
 setInterval(renderWorkers, 30_000);
 
@@ -206,6 +210,7 @@ setInterval(renderWorkers, 30_000);
 function openWorker(id: string) {
   const w = store.workers.get(id);
   if (!w) return;
+  if (w.raft) return openRaftSession(w);
   if (w.lost) return fixLostWorktree(w);
   if (isAsleep(w.status)) {
     if (!w.sessionId && w.kind !== 'shell') toast(`${w.name} has no saved session — starting a fresh one`, 'warn');
