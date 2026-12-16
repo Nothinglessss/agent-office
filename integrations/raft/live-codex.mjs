@@ -2,12 +2,13 @@ const sensitive = /(?:sk[-_][\w-]{16,}|gh[pousr]_[a-z0-9]{16,}|github_pat_[a-z0-
 
 export function parseLiveMessage(text, candidate, target, handle) {
   const [first, ...rest] = text.trimEnd().split('\n');
-  const header = first.match(/^\[target=(\S+) msg=([a-f0-9]{8}) time=(\d{4}-\d\d-\d\d \d\d:\d\d:\d\dZ) type=(human|agent)\] @([A-Za-z0-9_-]+)(?: \([^\n]+?\))?: (.*)$/);
+  const header = first.match(/^\[target=(\S+) msg=([a-f0-9]{8}) time=(\d{4}-\d\d-\d\d \d\d:\d\d:\d\dZ) type=(human|agent)( frames=1)?\] @([^\s:]+)(?: \([^\n]+?\))?(?::(.*))?$/u);
   if (!header || header[1] !== target || header[2] !== candidate.id) return null;
-  const [, , id, at, type, author, firstLine] = header;
+  const [, , id, at, type, framed, author, firstLine] = header;
   if (candidate.kind === 'request' ? type !== 'human' : type !== 'agent' || author !== handle) return null;
-  const parts = [firstLine];
+  const parts = [firstLine?.replace(/^ /, '') ?? ''];
   for (const line of rest) {
+    if (framed && /^\[raft [a-z-]+\b/.test(line)) break;
     if (!line.startsWith('  │')) return null;
     parts.push(line.slice(3).replace(/^ /, ''));
   }

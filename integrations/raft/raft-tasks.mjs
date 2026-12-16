@@ -8,13 +8,16 @@ export function parseTaskBoard(channel, stdout) {
   const heading = lines[0].match(/^## Task Board for (#[a-z0-9-]+) \((\d+) tasks?\)$/i);
   if (heading?.[1] !== channel) throw new Error('Unexpected Raft task board');
   const prefix = new RegExp(`^(#[a-zA-Z0-9-]+):#(\\d+) \\[(${statuses})\\](?: → (@[^\\s]+))? `);
-  const tasks = lines.flatMap(line => {
+  const tasks = lines.flatMap((line, index) => {
     const match = line.match(prefix);
     if (match?.[1] !== channel) return [];
     const titleIndex = line.indexOf(' Current title: ', match[0].length - 1);
-    if (titleIndex < 0) return [];
+    const next = lines[index + 1];
+    const title = titleIndex >= 0 ? line.slice(titleIndex + ' Current title: '.length)
+      : lines[index + (next === '  title:' ? 2 : 1)]?.match(/^  │ (.*)$/u)?.[1];
+    if (!title) return [];
     const [, , number, status, assignee] = match;
-    return [{ ref: `${channel}:#${number}`, title: line.slice(titleIndex + ' Current title: '.length), status, assignee }];
+    return [{ ref: `${channel}:#${number}`, title, status, assignee }];
   });
   if (tasks.length !== Number(heading[2]) || new Set(tasks.map(task => task.ref)).size !== tasks.length) {
     throw new Error('Incomplete Raft task board');
