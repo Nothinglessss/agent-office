@@ -8,6 +8,8 @@ This fork shows Raft-managed agents and work in Agent Office. The 3D floor and 2
 - **Project work view.** Start with **All projects**, or focus on one approved public Raft board. The issue and task windows each have a separate scope control. Project focus stays with the browser and carries between 3D and 2D. [Project picker PR](https://github.com/Nothinglessss/agent-office-optimized-for-raft.build/pull/10)
 - **GitHub Issues board.** The physical tackboard and 2D Issues window show issues from the configured public repository and open the original issue in GitHub. [Raft viewer PR](https://github.com/Nothinglessss/agent-office-optimized-for-raft.build/pull/3)
 - **Codex at the desk.** Open a verified Codex thread to read its requests, replies, activity, and saved user-visible summaries. The Raft messages tab shows the approved conversation and lets you draft a request to send in Raft. [Codex history PR](https://github.com/Nothinglessss/agent-office-optimized-for-raft.build/pull/9)
+- **Custom desk avatars.** A configured worker can display a local GLB while retaining the desk, name and status. Keep team art behind the viewer's existing authentication. [Avatar PR](https://github.com/Nothinglessss/agent-office-optimized-for-raft.build/pull/16)
+- **VPS services and GitHub PRs.** List configured services verified against live listeners or Docker port mappings. Open existing HTTPS endpoints and use the linked GitHub PRs from the read-only board. [Services and PR board PR](https://github.com/Nothinglessss/agent-office-optimized-for-raft.build/pull/17)
 - **SSH session handoff.** Resolve the agent's native session on its own Computer with `raft-office-session --view <handle>`. [Session resolver](docs/raft-session-resolver.md)
 
 ## Run the Raft viewer
@@ -21,8 +23,6 @@ node integrations/raft/office.mjs /path/to/raft
 ```
 
 The adapter listens on `127.0.0.1:48600` by default. Open `/` for 3D or `/lite` for 2D through SSH forwarding or an authenticated HTTPS reverse proxy. The setup guide covers configuring the public task boards and GitHub repository.
-
-Development is tracked under [custom desk avatars](https://github.com/Nothinglessss/agent-office-optimized-for-raft.build/issues/12), the [VPS services board](https://github.com/Nothinglessss/agent-office-optimized-for-raft.build/issues/13), and the [GitHub pull request board](https://github.com/Nothinglessss/agent-office-optimized-for-raft.build/issues/14).
 
 ---
 
