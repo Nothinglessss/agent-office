@@ -14,6 +14,8 @@
   font: .82rem system-ui, sans-serif;
   box-sizing: border-box;
 }
+/* The 3D app creates its own stacking context, so covering the viewport needs an explicit state. */
+body:has(#modal-root > .backdrop) .raft-roster { visibility: hidden; }
 .raft-roster summary { cursor: pointer; font-weight: 750; }
 .raft-roster ul { list-style: none; margin: 0 0 .6rem; padding: 0; }
 .raft-roster li { display: grid; gap: .12rem; border-top: 1px solid #394358; padding: .38rem 0; }
