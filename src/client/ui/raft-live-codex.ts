@@ -46,7 +46,9 @@ export function subscribeRaftLiveCodex(agent: string, panel: HTMLElement): () =>
     const signature = JSON.stringify(snapshot);
     if (previous === signature) return;
     previous = signature;
-    const wasAtEnd = panel.scrollHeight - panel.scrollTop - panel.clientHeight < 40;
+    const oldLog = details.querySelector('ol');
+    const scrollPosition = oldLog?.scrollTop ?? 0;
+    const wasAtEnd = !oldLog || oldLog.scrollHeight - scrollPosition - oldLog.clientHeight < 40;
     status.textContent = snapshot.available
       ? snapshot.active ? 'Codex is working on this Raft thread' : 'Waiting for the next request in this Raft thread'
       : 'Live Codex activity is unavailable';
@@ -64,7 +66,7 @@ export function subscribeRaftLiveCodex(agent: string, panel: HTMLElement): () =>
           const clock = new Date(message.at);
           const time = Number.isNaN(clock.getTime()) ? '' : clock.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
           return h('li', { class: 'raft-live-message', 'data-kind': message.kind },
-            h('header', {}, h('strong', {}, `@${message.author}`), h('time', { datetime: message.at }, time)),
+            h('div', { class: 'raft-live-meta' }, h('strong', {}, `@${message.author}`), h('time', { datetime: message.at }, time)),
             h('p', {}, message.text));
         });
         content.push(h('ol', { class: 'raft-live-messages', 'aria-label': 'Recent Raft messages seen by Codex' }, ...messages));
@@ -72,7 +74,8 @@ export function subscribeRaftLiveCodex(agent: string, panel: HTMLElement): () =>
     }
     details.replaceChildren(...content);
     if (composer) composer.hidden = !snapshot.available;
-    if (wasAtEnd) panel.querySelector('li:last-child')?.scrollIntoView({ block: 'nearest' });
+    const log = details.querySelector('ol');
+    if (log) log.scrollTop = wasAtEnd ? log.scrollHeight : scrollPosition;
   };
 
   async function update() {
