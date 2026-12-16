@@ -1,0 +1,235 @@
+{
+  "t": "welcome",
+  "you": "viewer",
+  "peers": [],
+  "floors": [
+    {
+      "id": "raft",
+      "name": "Raft",
+      "dir": "",
+      "palette": 0,
+      "addedBy": "Raft",
+      "addedAt": 0,
+      "workers": 0,
+      "busy": 0,
+      "waiting": 0,
+      "people": 1,
+      "wing": 0,
+      "local": true
+    }
+  ],
+  "projectsDir": {
+    "dir": "",
+    "custom": false
+  },
+  "ice": [
+    {
+      "urls": [
+        "stun:stun.l.google.com:19302",
+        "stun:stun1.l.google.com:19302"
+      ]
+    }
+  ],
+  "chat": [],
+  "invites": false,
+  "version": "0.1.211",
+  "upgrade": {
+    "available": false,
+    "phase": "idle"
+  },
+  "usage": {
+    "total": {
+      "input": 0,
+      "output": 0,
+      "cacheWrite": 0,
+      "cacheRead": 0,
+      "cost": 0,
+      "calls": 0
+    },
+    "today": {
+      "input": 0,
+      "output": 0,
+      "cacheWrite": 0,
+      "cacheRead": 0,
+      "cost": 0,
+      "calls": 0
+    },
+    "day": "",
+    "pauseHiring": false
+  },
+  "limits": {
+    "windows": [],
+    "at": 0
+  },
+  "me": {
+    "admin": false
+  },
+  "notify": {},
+  "machine": {
+    "cpu": 0,
+    "cores": 0,
+    "memUsed": 0,
+    "memTotal": 0,
+    "history": [],
+    "workers": 0
+  },
+  "sky": {
+    "lat": 40,
+    "lon": 0,
+    "utcOffset": 0,
+    "weather": "cloudy",
+    "intensity": 0.35
+  },
+  "theme": {
+    "pick": "auto",
+    "active": "christmas"
+  },
+  "map": {
+    "pick": "office",
+    "custom": []
+  },
+  "prompts": {
+    "custom": {}
+  },
+  "leaveOnMerge": {
+    "on": false
+  },
+  "floor": "raft",
+  "project": {
+    "name": "Raft",
+    "dir": "",
+    "agentCmd": "",
+    "defaultProvider": "claude",
+    "agentProviders": []
+  },
+  "workers": [],
+  "issues": {
+    "items": [],
+    "fetchedAt": 0,
+    "loading": false,
+    "error": null
+  },
+  "pulls": {
+    "items": [],
+    "fetchedAt": 0,
+    "loading": false,
+    "error": null
+  },
+  "queue": {
+    "tasks": [],
+    "maxWorkers": 3
+  },
+  "decor": [],
+  "plan": {
+    "wing": 0,
+    "labels": {}
+  },
+  "services": {
+    "items": [],
+    "port": 0
+  },
+  "dog": {
+    "name": "Pancake",
+    "coat": 3,
+    "breed": "dachshund",
+    "path": [
+      [
+        16,
+        1.6
+      ]
+    ],
+    "speed": 0,
+    "act": "lie",
+    "face": 2.1519723750620696,
+    "elapsed": 61379
+  },
+  "ball": {},
+  "cars": [
+    {
+      "x": -14.4,
+      "z": -10.3,
+      "rotY": 3.141592653589793,
+      "speed": 0,
+      "steer": 0
+    },
+    {
+      "x": -8,
+      "z": -10.3,
+      "rotY": 3.141592653589793,
+      "speed": 0,
+      "steer": 0
+    },
+    {
+      "x": 1.6,
+      "z": -10.3,
+      "rotY": 3.141592653589793,
+      "speed": 0,
+      "steer": 0
+    },
+    {
+      "x": 11.2,
+      "z": -10.3,
+      "rotY": 3.141592653589793,
+      "speed": 0,
+      "steer": 0
+    },
+    {
+      "x": -14.4,
+      "z": 10.5,
+      "rotY": 0,
+      "speed": 0,
+      "steer": 0
+    },
+    {
+      "x": -4.8,
+      "z": 10.5,
+      "rotY": 0,
+      "speed": 0,
+      "steer": 0
+    },
+    {
+      "x": 4.8,
+      "z": 10.5,
+      "rotY": 0,
+      "speed": 0,
+      "steer": 0
+    },
+    {
+      "x": 14.4,
+      "z": 10.5,
+      "rotY": 0,
+      "speed": 0,
+      "steer": 0
+    },
+    {
+      "x": 9,
+      "z": 18.2,
+      "rotY": 1.5707963267948966,
+      "speed": 0,
+      "steer": 0
+    }
+  ],
+  "jail": {
+    "prisoners": [],
+    "bones": 0
+  },
+  "jukebox": {
+    "on": false,
+    "track": "rainy-window",
+    "startedAt": 1797311058607,
+    "elapsed": 1310
+  },
+  "whiteboard": {
+    "elements": [],
+    "people": []
+  },
+  "meeting": {
+    "current": null,
+    "past": []
+  },
+  "cabinet": {
+    "player": null,
+    "scores": [],
+    "frame": null
+  }
+}
