@@ -1,6 +1,6 @@
 # Magpie and Raft-managed sessions
 
-Reviewed the source corresponding to [yetone/magpie v0.1.6631](https://github.com/yetone/magpie-releases/releases/tag/v0.1.6631). The findings come from source review. Behavior against running Raft agents remains untested.
+Reviewed the source corresponding to [yetone/magpie v0.1.6631](https://github.com/yetone/magpie-releases/releases/tag/v0.1.6631). Session discovery findings come from source review. The masking results below come from isolated runtime tests.
 
 ## What Magpie can find and reopen
 
@@ -36,6 +36,23 @@ On New Server we verified the GitHub Actions attestation for the pinned Magpie v
 | Local files | No recorded conversation archive was created. The full synthetic values were absent from the inspected gateway log and usage files. |
 | Resource sample | Peak gateway RSS was 99.3 MiB. In 20 serial local Chat requests, the direct median/p95 was 0.65/1.04 ms, and the masked gateway median/p95 was 4.70/9.38 ms. These loopback numbers describe the fixture, without provider network latency. |
 
-The rules-only Codex pilot supports evaluating Magpie as an additional control. Production Raft provider routing, AGY gateway coverage, and performance under concurrent load remain unverified. The test changed no live provider configuration.
+The rules-only Codex pilot supports evaluating Magpie as an additional control. Production Raft provider routing and performance under concurrent load remain unverified. The test changed no live provider configuration.
 
 Raft pilot task: #agent-office:#5. Approval message: a3b39516.
+
+## Isolated Antigravity gateway pilot
+
+AGY 1.5.31 completed turns through Magpie v0.1.6631 in both headless CLI and ACP modes. The test used Google's enterprise gateway mode with the Gemini wire protocol, a synthetic gateway key and an explicit fixture model. ACP also had gateway authentication enabled in the disposable settings directories. The isolated loopback mock spoke OpenAI Chat upstream of Magpie. The test scope had a 512 MiB memory cap and one CPU. Gateway recording stayed off. [Google gateway configuration](https://docs.cloud.google.com/gemini/enterprise/docs/ai-developer-tools/connect-enterprise-gateway)
+
+| Test | Result |
+| --- | --- |
+| Prompt content | Both synthetic values reached the mock with masking off. Built-in rules masked the token-shaped value in both CLI and ACP. An explicit rule was required for the opaque value. |
+| ACP file-reader output | The mock asked AGY to read a fixture file with its built-in read tool. The resulting tool message carried both values with masking off. The built-in rules masked the token-shaped value, and an explicit rule masked the opaque value. |
+| Local output | Magpie restored matched values in the local CLI and ACP replies when the mock echoed the masked text. |
+| Configured block | The mock received zero requests. ACP returned an ordinary end-of-turn status with a visible Magpie block message and a partially masked token preview. |
+| Gateway stopped | The CLI timed out and ACP returned no completed turn within the test deadline. The mock received zero requests. |
+| Resource sample | Peak Magpie RSS was 95.8 MiB in the first serial AGY run. |
+
+The isolated configuration used a gateway model catalog and synthetic authentication. Existing Google-signed-in Raft runs, subscription quota, remote control, and deployment through the Raft launcher remain untested. The network namespace had no external route. None of these turns used provider quota.
+
+Raft pilot task: #agent-office:#6. Follow-up message: d4c65418.
