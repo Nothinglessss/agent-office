@@ -36,7 +36,7 @@ export class Net {
       }
     });
     document.addEventListener('raft-office:board-scope', (event) => {
-      if (!(event instanceof CustomEvent) || !['issues', 'queue'].includes(event.detail?.board) ||
+      if (!(event instanceof CustomEvent) || !['issues', 'pulls', 'queue'].includes(event.detail?.board) ||
           !['all', 'project'].includes(event.detail?.scope)) return;
       if (this.ws?.readyState === WebSocket.OPEN) {
         this.ws.send(JSON.stringify({ t: 'raft.board-scope', board: event.detail.board, scope: event.detail.scope }));

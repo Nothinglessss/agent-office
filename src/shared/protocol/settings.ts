@@ -74,6 +74,7 @@ export interface ServiceInfo {
 
 export interface ServicesState {
   items: ServiceInfo[];
+  raftVps?: { items: RaftVpsService[]; unavailable: boolean };
   /** The office's port on its machine. Service tunnels end there and the office relays them. */
   port: number;
   /** How to run the script that deployed the office, as in TeamState. */
@@ -82,6 +83,13 @@ export interface ServicesState {
   ssh?: string;
   /** The office's name on its Tailscale network: each server is also on https://<it>:<port> there. */
   tailnet?: string;
+}
+
+export interface RaftVpsService {
+  title: string;
+  port: number;
+  source: 'Docker' | 'Host service';
+  url?: string;
 }
 
 export interface VersionInfo {
