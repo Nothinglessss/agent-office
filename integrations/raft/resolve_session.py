@@ -34,13 +34,8 @@ def read_binding(summary_path):
     return runtime, session_id
 
 
-def verify_codex(codex_home, workspace, session_id):
-    matches = list((codex_home / "sessions").rglob(f"rollout-*-{session_id}.jsonl"))
-    if len(matches) != 1:
-        raise ValueError("Expected exactly one Codex rollout for the Raft session")
-    with matches[0].open("rb") as rollout:
-        # The first record contains the session identity. Leave turn history unread.
-        record = json.loads(rollout.readline(4 * 1024 * 1024))
+def read_codex_metadata(rollout, workspace, session_id):
+    record = json.loads(rollout.readline(4 * 1024 * 1024))
     if not isinstance(record, dict) or record.get("type") != "session_meta":
         raise ValueError("Codex rollout does not begin with session metadata")
     meta = record.get("payload")
@@ -51,6 +46,16 @@ def verify_codex(codex_home, workspace, session_id):
     cwd = meta.get("cwd")
     if not isinstance(cwd, str) or Path(cwd).resolve() != workspace:
         raise ValueError("Codex rollout belongs to a different workspace")
+    return meta
+
+
+def verify_codex(codex_home, workspace, session_id):
+    matches = list((codex_home / "sessions").rglob(f"rollout-*-{session_id}.jsonl"))
+    if len(matches) != 1:
+        raise ValueError("Expected exactly one Codex rollout for the Raft session")
+    with matches[0].open("rb") as rollout:
+        # The first record contains the session identity. Leave turn history unread.
+        meta = read_codex_metadata(rollout, workspace, session_id)
     return "vscode" if meta.get("source") == "vscode" else None
 
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""List safe Office labels, or verify one saved session from an SSH shell."""
+"""Look up an Office session or read Codex history from an SSH shell."""
 
 import argparse
 import json
@@ -12,11 +12,16 @@ from resolve_session import resolve_session
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("handle", nargs="?")
-parser.add_argument("--viewer", action="store_true")
+mode = parser.add_mutually_exclusive_group()
+mode.add_argument("--viewer", action="store_true", help="Print labels for the office adapter")
+mode.add_argument("--view", action="store_true", help="Open saved Codex threads in a read-only terminal viewer")
+parser.add_argument("--plain", action="store_true", help="Print the current thread without terminal controls")
 parser.add_argument("--agents", type=Path, default=Path.home() / ".config/agent-office-viewer/session-agents.json")
 args = parser.parse_args()
 if args.viewer == bool(args.handle):
     parser.error("Specify a handle or --viewer")
+if args.plain and not args.view:
+    parser.error("--plain requires --view")
 
 try:
     agents = json.loads(args.agents.read_text())
@@ -40,6 +45,15 @@ for handle in (agents if args.viewer else [args.handle]):
         if args.viewer:
             continue
         parser.error("No verified local session for that agent")
+    if args.view:
+        if info["runtime"] != "codex":
+            parser.error("The thread viewer supports saved Codex sessions")
+        from codex_thread_tui import view_threads
+        try:
+            view_threads(codex, Path(info["workspace"]), info["sessionId"], handle, args.plain)
+        except ValueError as error:
+            parser.error(str(error))
+        break
     if not args.viewer:
         print(json.dumps(info, indent=2))
         break
