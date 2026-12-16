@@ -1,6 +1,9 @@
 import type { ClientMsg, ServerMsg } from '../shared/protocol';
 import { lastFloor, store, type Profile, type Spot } from './state';
 
+const isRaftProjectView = (value: unknown): value is string =>
+  typeof value === 'string' && (value === 'all' || value === 'project' || /^#[a-z0-9-]+$/i.test(value));
+
 type Handler = (msg: ServerMsg) => void;
 
 /** The sign-in page, coming back to the 2D view afterwards if that's where you are (see login.ts). */
@@ -27,7 +30,7 @@ export class Net {
   ) {
     if (typeof document === 'undefined') return;
     document.addEventListener('raft-office:work-view', (event) => {
-      if (!(event instanceof CustomEvent) || !['all', 'project'].includes(event.detail)) return;
+      if (!(event instanceof CustomEvent) || !isRaftProjectView(event.detail)) return;
       if (this.ws?.readyState === WebSocket.OPEN) {
         this.ws.send(JSON.stringify({ t: 'raft.view', view: event.detail }));
       }
@@ -58,7 +61,7 @@ export class Net {
     if (floor) q.set('floor', floor);
     if (this.lite) q.set('lite', '1');
     const raftView = new URLSearchParams(location.search).get('raftView');
-    if (raftView === 'project') q.set('raftView', raftView);
+    if (isRaftProjectView(raftView) && raftView !== 'all') q.set('raftView', raftView);
     const at = this.where();
     if (floor && at?.floor === floor) {
       for (const k of ['x', 'y', 'z'] as const) q.set(k, at[k].toFixed(2));

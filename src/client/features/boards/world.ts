@@ -358,7 +358,7 @@ export class QueueBoardTexture {
       g.textAlign = 'center';
       g.fillStyle = '#2b2d42';
       g.font = `900 50px ${font}`;
-      g.fillText(raft ? (raft.unavailable ? 'Raft task board unavailable' : raft.channel ? 'No open Raft tasks' : 'Loading Raft tasks…') : 'Nothing queued', W / 2, H / 2 - 10);
+      g.fillText(raft ? (raft.unavailable ? 'A Raft task board is unavailable' : raft.channel || raft.channels?.length ? 'No open Raft tasks' : 'Loading Raft tasks…') : 'Nothing queued', W / 2, H / 2 - 10);
       g.fillStyle = '#6b7280';
       g.font = `700 30px ${font}`;
       g.fillText(raft ? 'Press E to open the queue' : 'Add issues from the 📌 Issues board, or press E here', W / 2, H / 2 + 44);

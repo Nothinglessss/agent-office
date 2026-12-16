@@ -52,6 +52,7 @@ export interface RaftBoardScope {
 export interface RaftTaskBoard {
   workView?: RaftBoardScope;
   channel?: string;
+  channels?: string[];
   items: RaftQueueItem[];
   unavailable?: boolean;
   tasksUrl?: string;

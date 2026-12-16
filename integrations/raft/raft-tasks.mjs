@@ -1,12 +1,13 @@
 const statuses = 'backlog|todo|in_progress|in_review|done|closed';
+export const taskChannelPattern = /^#[a-z0-9-]+$/i;
 
 // This reads the CLI’s bounded public-board listing, never task bodies or runtime notes.
 export function parseTaskBoard(channel, stdout) {
   const lines = stdout.trimEnd().split('\n');
   if (lines[0] === `No tasks in ${channel}.` || lines[0] === `## Task Board for ${channel} (0 tasks)`) return [];
-  const heading = lines[0].match(/^## Task Board for (#[a-z0-9-]+) \((\d+) tasks?\)$/);
+  const heading = lines[0].match(/^## Task Board for (#[a-z0-9-]+) \((\d+) tasks?\)$/i);
   if (heading?.[1] !== channel) throw new Error('Unexpected Raft task board');
-  const prefix = new RegExp(`^(#[a-z0-9-]+):#(\\d+) \\[(${statuses})\\](?: → (@[^\\s]+))? `);
+  const prefix = new RegExp(`^(#[a-zA-Z0-9-]+):#(\\d+) \\[(${statuses})\\](?: → (@[^\\s]+))? `);
   const tasks = lines.flatMap(line => {
     const match = line.match(prefix);
     if (match?.[1] !== channel) return [];
@@ -22,7 +23,7 @@ export function parseTaskBoard(channel, stdout) {
 }
 
 export async function readPublicTaskBoard(channel, read) {
-  if (!/^#[a-z0-9-]+$/.test(channel)) throw new Error('Invalid Raft task channel');
+  if (!taskChannelPattern.test(channel)) throw new Error('Invalid Raft task channel');
   const isPublic = async () => {
     const channels = await read(['server', 'info', '--channels', '--query', channel.slice(1)]);
     return channels.split('\n').some(line => line.startsWith(`${channel} [public,`));
