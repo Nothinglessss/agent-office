@@ -6,8 +6,11 @@ test('project views combine verified public boards and drop a board that becomes
   const visibility = new Map([['#agent-office', 'public'], ['#Casey', 'public'], ['#internal', 'private']]);
   const taskReads: string[] = [];
   const read = async (args: string[]) => {
-    const name = args[0] === 'server' ? `#${args[4]}` : args[3];
-    if (args[0] === 'server') return `${name} [${visibility.get(name)}, joined]`;
+    if (args[0] === 'server') {
+      return [...visibility].map(([name, state]) => `${name} [${state}, joined]`)
+        .concat(`Showing 1-${visibility.size} of ${visibility.size}.`).join('\n');
+    }
+    const name = args[3];
     taskReads.push(name);
     return `## Task Board for ${name} (1 task)\n${name}:#1 [todo] (by @owner) Current title: ${name} task`;
   };

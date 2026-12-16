@@ -1,4 +1,4 @@
-import { readPublicTaskBoard, taskChannelPattern } from './raft-tasks.mjs';
+import { readPublicTaskBoards, taskChannelPattern } from './raft-tasks.mjs';
 
 export function createRaftProjects(primaryChannel, config, read) {
   const projects = new Map();
@@ -25,9 +25,8 @@ export function createRaftProjects(primaryChannel, config, read) {
     },
     isPublic: (channel) => boards.has(channel) && Date.now() - verifiedAt < 45000,
     async refresh() {
-      const channels = [...projects.keys()];
-      const next = await Promise.allSettled(channels.map(channel => readPublicTaskBoard(channel, read)));
-      boards = new Map(next.flatMap(result => result.status === 'fulfilled' ? [[result.value.channel, result.value]] : []));
+      const next = await readPublicTaskBoards([...projects.keys()], read);
+      boards = new Map(next.map(board => [board.channel, board]));
       verifiedAt = Date.now();
     },
     board(channel) {
