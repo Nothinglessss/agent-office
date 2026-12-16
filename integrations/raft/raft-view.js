@@ -25,15 +25,7 @@
     const lite = location.pathname === '/lite';
     link.href = lite ? '/' : '/lite';
     link.textContent = lite ? '3D view' : '2D view';
-    const navigation = document.createElement('nav');
-    navigation.setAttribute('aria-label', 'Agent Office links');
-    const issues = document.createElement('a');
-    issues.href = 'https://github.com/Nothinglessss/agent-office/issues';
-    issues.textContent = 'GitHub issues';
-    issues.target = '_blank';
-    issues.rel = 'noopener noreferrer';
-    navigation.append(link, issues);
-    panel.append(heading, status, list, navigation);
+    panel.append(heading, status, list, link);
     document.body.append(panel);
 
     const stream = new EventSource('/raft-roster.events');

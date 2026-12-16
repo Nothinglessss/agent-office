@@ -52,6 +52,8 @@ export interface GhState<T> {
   error?: string;
   fetchedAt: number;
   loading: boolean;
+  /** This board shows GitHub data and opens issues without offering changes. */
+  readOnly?: boolean;
 }
 
 export type GhMergeMethod = 'squash' | 'merge' | 'rebase';

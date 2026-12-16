@@ -14,7 +14,24 @@ import { issueContext, issuePrompt, type BoardActions } from './prompts';
 
 // ---- The issue window -----------------------------------------------------------------------------
 
+function openReadOnlyIssue(it: GhIssue) {
+  const close = h('button.btn.close', { 'aria-label': 'Close' }, '✕');
+  const open = it.state === 'OPEN';
+  const description = commentCard({ id: 'body', author: it.author, body: it.body, createdAt: it.createdAt, url: it.url }, it.url, 'opened this');
+  const el = h(
+    'div.modal.gh-window.issue',
+    { role: 'dialog', 'aria-label': `Issue #${it.number}` },
+    h('header', {}, h(`span.pill.${open ? 'done' : 'offline'}`, {}, it.state.toLowerCase()), h('h2', { title: it.title }, `#${it.number} ${it.title}`), close),
+    h('div.gh-meta', {}, ...it.labels.map(labelChip), it.assignees.length ? h('span', {}, `👤 ${it.assignees.join(', ')}`) : null),
+    h('div.gh-body', {}, h('div.gh-conv', {}, h('div.gh-col', {}, h('div.gh-items', {}, description)))),
+    h('footer', {}, h('a.grow', { href: it.url, target: '_blank', rel: 'noopener noreferrer' }, 'Open on GitHub ↗')),
+  );
+  const modal = openModal(el, { doing: `📋 reading issue #${it.number}` });
+  close.addEventListener('click', () => modal.close());
+}
+
 export function openIssue(first: GhIssue, net: Net, actions: BoardActions) {
+  if (store.issues.readOnly) return openReadOnlyIssue(first);
   let it = first;
   const itemUrl = it.url;
   let detail: GhIssueDetail | null = null;

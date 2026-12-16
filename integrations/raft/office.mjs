@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import { basename, dirname, extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { createGitHubIssueFeed } from './github-issues.mjs';
 import { createDeskProjection, parseRoster } from './roster.mjs';
 import { createRosterStream } from './roster-stream.mjs';
 import { WebSocketServer } from 'ws';
@@ -32,6 +33,10 @@ function send(ws, message) {
   if (ws.bufferedAmount > 256 * 1024) { ws.terminate(); return; }
   ws.send(JSON.stringify(message));
 }
+
+const issues = createGitHubIssueFeed(process.env.RAFT_OFFICE_GITHUB_REPO, (state) => {
+  for (const ws of sockets.clients) send(ws, { t: 'gh.issues', state });
+});
 
 let busy = false;
 let pending = false;
@@ -147,6 +152,7 @@ server.on('upgrade', (req, socket, head) => {
     const workers = projectDesks(snapshot);
     send(ws, {
       ...welcome,
+      issues: issues?.snapshot() ?? welcome.issues,
       floors: [{ ...welcome.floors[0], workers: workers.length,
         busy: workers.filter(({ status }) => status === 'working').length }],
       workers,
@@ -157,8 +163,10 @@ server.on('upgrade', (req, socket, head) => {
         const message = JSON.parse(raw);
         if (message?.t === 'ping' && Number.isFinite(message.at)) {
           send(ws, { t: 'pong', at: message.at, now: Date.now() });
+        } else if (message?.t === 'gh.refresh') {
+          void issues?.refresh();
         } else if (typeof message?.t === 'string' &&
-            /^(worker\.|term\.|station\.|chat$|floor\.)/.test(message.t)) {
+            /^(gh\.|worker\.|term\.|station\.|chat$|floor\.)/.test(message.t)) {
           send(ws, { t: 'toast', level: 'info', text: 'Read-only trial. Manage agents in Raft.' });
         }
       } catch { /* Malformed frames have no effect. */ }
