@@ -122,7 +122,7 @@ export function installWorkerViews(ctx: Ctx, core: CoreState, parts: WorkerViews
       if (!v) {
         departures.vacate(w.deskId);
         sendoffs.vacate(w.deskId);
-        const model = new Worker(w.name, w.color);
+        const model = new Worker(w.name, w.color, w.raft?.customAvatar);
         model.setCostume(store.theme.active);
         model.setOutfit(plan().agents.outfit === 'peasant' ? 'peasant' : null);
         model.setAge(ageOf(w));

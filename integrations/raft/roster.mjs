@@ -32,7 +32,7 @@ const colors = {
   starting: '#adb5bd', idle: '#168965', working: '#c48b29', offline: '#697587',
 };
 
-export function createDeskProjection() {
+export function createDeskProjection(avatarHandle) {
   const desks = new Map();
   return ({ agents, feedHealth }) => {
     const ids = new Set(agents.map(({ id }) => id));
@@ -48,7 +48,8 @@ export function createDeskProjection() {
       const status = state === 'thinking' ? 'working' : state;
       const desk = desks.get(id);
       if (!desk) return [];
-      return [{ id, raft: sessionLabel ? { sessionLabel } : {}, kind: 'agent', deskId: `desk-${desk}`, name: `@${handle}`, color: colors[status] ?? colors.starting,
+      const raft = { ...(sessionLabel ? { sessionLabel } : {}), ...(handle === avatarHandle ? { customAvatar: true } : {}) };
+      return [{ id, raft, kind: 'agent', deskId: `desk-${desk}`, name: `@${handle}`, color: colors[status] ?? colors.starting,
         status, acked: true, createdBy: 'Raft', createdAt: 0, cols: 80, rows: 24, viewers: [], viewerIds: [] }];
     });
   };
