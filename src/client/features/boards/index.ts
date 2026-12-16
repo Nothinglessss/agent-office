@@ -3,6 +3,7 @@
  * someone's carrying around), the PR board, the services board, the task queue, the machine monitor
  * and the meeting room's two. What E does at each is defined with it.
  */
+import { queueOpenCount } from '../../../shared/raft-queue';
 import type * as THREE from 'three';
 import type { GhIssue } from '../../../shared/protocol';
 import type { Ctx } from '../../core/context';
@@ -132,7 +133,7 @@ export function installBoards(ctx: Ctx, deps: BoardsDeps) {
   ctx.interactions.define('queue', {
     reach: 9,
     hint: () => {
-      const n = store.queue.tasks.filter((t) => t.status !== 'done').length;
+      const n = queueOpenCount(store.queue);
       return { k: String(n), parts: [hintTitle(`📋 Task queue${n ? ` · ${n}` : ''}`), key('E', 'Open')] };
     },
     use: onE(() => deps.showQueue()),

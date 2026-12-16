@@ -25,12 +25,33 @@
     const lite = location.pathname === '/lite';
     link.href = lite ? '/' : '/lite';
     link.textContent = lite ? '3D view' : '2D view';
-    panel.append(heading, status, list, link);
+    const viewLabel = document.createElement('label');
+    viewLabel.className = 'raft-work-view';
+    viewLabel.hidden = true;
+    const picker = document.createElement('select');
+    picker.append(new Option('All projects', 'all'), new Option('Agent Office', 'project'));
+    const updateViewLink = () => {
+      link.href = (lite ? '/' : '/lite') + (picker.value === 'project' ? '?raftView=project' : '');
+    };
+    picker.value = new URLSearchParams(location.search).get('raftView') === 'project' ? 'project' : 'all';
+    updateViewLink();
+    picker.addEventListener('change', () => {
+      const url = new URL(location.href);
+      if (picker.value === 'project') url.searchParams.set('raftView', 'project');
+      else url.searchParams.delete('raftView');
+      history.replaceState(null, '', url);
+      updateViewLink();
+      document.dispatchEvent(new CustomEvent('raft-office:work-view', { detail: picker.value }));
+    });
+    viewLabel.append('Work view', picker);
+    panel.append(heading, status, viewLabel, list, link);
     document.body.append(panel);
 
     const stream = new EventSource('/raft-roster.events');
     stream.addEventListener('roster', (event) => {
-      const { agents, feedHealth, observedAt } = JSON.parse(event.data);
+      const { agents, feedHealth, observedAt, workViewChannel } = JSON.parse(event.data);
+      viewLabel.hidden = !workViewChannel;
+
       heading.textContent = `Raft agents · ${agents.length}`;
       const observed = observedAt ? new Date(observedAt).toLocaleTimeString() : 'never';
       status.textContent = feedHealth === 'stale'

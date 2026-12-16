@@ -35,7 +35,31 @@ export interface QueueTask {
   pr?: { number: number; url: string; state: string; title: string };
 }
 
+export type RaftTaskStatus = 'backlog' | 'todo' | 'in_progress' | 'in_review' | 'done' | 'closed';
+
+export interface RaftQueueItem {
+  ref: string;
+  title: string;
+  status: RaftTaskStatus;
+  assignee?: string;
+}
+
+export interface RaftBoardScope {
+  scope: 'all' | 'project';
+  focused: boolean;
+}
+
+export interface RaftTaskBoard {
+  workView?: RaftBoardScope;
+  channel?: string;
+  items: RaftQueueItem[];
+  unavailable?: boolean;
+  tasksUrl?: string;
+}
+
 export interface QueueState {
+  /** The read-only projection of a public Raft board, separate from the office scheduler. */
+  raftBoard?: RaftTaskBoard;
   tasks: QueueTask[];
   /** How many workers the queue may keep busy at once; 0 pauses it. */
   maxWorkers: number;

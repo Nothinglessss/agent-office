@@ -105,7 +105,7 @@ agent-office
 
 ### Raft roster viewer
 
-Run the [read-only Raft viewer](docs/raft-viewer.md) to show Raft-managed agents at Agent Office desks and public GitHub issues on the office’s Issues board.
+Run the [read-only Raft viewer](docs/raft-viewer.md) to show Raft-managed agents at Agent Office desks and public GitHub issues on the Issues board, and an approved Raft channel’s tasks on the queue wall.
 
 ## Deploy to AWS (EC2)
 

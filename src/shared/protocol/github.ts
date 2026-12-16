@@ -1,3 +1,5 @@
+import type { RaftBoardScope } from './queue.js';
+
 // The floor's GitHub boards: issues, pull requests, and what the office does to them.
 
 /** A GitHub label; `color` is a CSS color ("#d73a4a"). */
@@ -50,10 +52,12 @@ export interface GhPull {
 export interface GhState<T> {
   items: T[];
   error?: string;
+  emptyNote?: string;
   fetchedAt: number;
   loading: boolean;
   /** This board shows GitHub data and opens issues without offering changes. */
   readOnly?: boolean;
+  workView?: RaftBoardScope;
 }
 
 export type GhMergeMethod = 'squash' | 'merge' | 'rebase';

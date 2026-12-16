@@ -36,3 +36,14 @@
   cursor: pointer;
 }
 .raft-roster .raft-session-button:focus-visible { outline: 2px solid #b2ceff; outline-offset: 2px; }
+
+.raft-work-view:not([hidden]) { display: grid; gap: .2rem; margin: .5rem 0; font-weight: 650; }
+.raft-roster .raft-work-view select {
+  min-width: 0;
+  padding: .25rem;
+  border: 1px solid #829dcc;
+  border-radius: .3rem;
+  background: #283b5b;
+  color: #f3f6fc;
+  font: inherit;
+}

@@ -1,4 +1,5 @@
 import './queue.css';
+import { openRaftQueue } from './raft-queue';
 import type { AgentProvider, QueueTask, Usage } from '../../shared/protocol';
 import type { Net } from '../net';
 import { store } from '../state';
@@ -36,6 +37,7 @@ function outcome(t: QueueTask): string {
 }
 
 export function openQueue(net: Net, actions: QueueActions) {
+  if (store.queue.raftBoard) return openRaftQueue();
   const body = h('div.body.queue');
   const close = h('button.btn.close', { 'aria-label': 'Close' }, '✕');
   const limitValue = h('b');

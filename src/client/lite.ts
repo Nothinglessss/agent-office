@@ -1,3 +1,4 @@
+import { queueOpenCount } from '../shared/raft-queue';
 import { openRaftSession } from './ui/raft-session';
 // The 2D view (/lite): the office without the 3D, for a phone or a computer the 3D office is too
 // much for. Every worker on the floor and how it's doing, the ones waiting on someone first; its
@@ -200,7 +201,7 @@ store.on('workers', () => {
   renderWorkers();
 });
 store.on('project', () => {
-  $('btn-new').hidden = !!store.project?.raftViewer;
+  $('btn-new').classList.toggle('hidden', !!store.project?.raftViewer);
   renderWorkers();
 });
 // "3m ago" moves on by itself.
@@ -268,6 +269,7 @@ function hire(deskId: string, prompt: string, worktree: boolean, provider?: Agen
 /** With `issue`, the worker the prompt goes to takes that GitHub issue. */
 function sendToWorker(title: string, text: { context?: string; initial?: string } = {}, issue?: number) {
   if (!store.project) return toast('Pick a floor first', 'warn');
+  if (store.project.raftViewer) return toast('Assign work in Raft', 'info');
   // The back office's desks too, as far as the floor's built out (see WING).
   const desk = nextFreeSeat((id) => !!store.workerAtDesk(id), store.floorPlan.wing)?.id;
   const awake = [...store.workers.values()].filter((w) => w.kind === 'agent' && !isAsleep(w.status));
@@ -331,7 +333,7 @@ function renderNav() {
   const count = (id: string, n: number) => ($(id).querySelector('.n')!.textContent = n ? String(n) : '');
   count('btn-issues', store.issues.items.filter((i) => i.state === 'OPEN').length);
   count('btn-pulls', store.pulls.items.filter((p) => p.state === 'OPEN').length);
-  count('btn-queue', store.queue.tasks.filter((t) => t.status !== 'done').length);
+  count('btn-queue', queueOpenCount(store.queue));
 }
 store.on('issues', renderNav);
 store.on('pulls', renderNav);

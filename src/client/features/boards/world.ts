@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { activeRaftTasks, RAFT_TASK_LABEL } from '../../../shared/raft-queue';
 import type { GhIssue, GhPull, GhState, QueueState, QueueTask, ServiceInfo, WorkerInfo } from '../../../shared/protocol';
 import { store, workerForPull } from '../../state';
 
@@ -98,7 +99,7 @@ export class BoardTexture {
     }
     const open = (state.items as (GhIssue | GhPull)[]).filter((i) => i.state === 'OPEN');
     if (!open.length) {
-      const note = state.error ? `⚠️ ${state.error}` : state.loading && !state.fetchedAt ? 'Loading…' : this.kind === 'issues' ? 'No open issues 🎉' : 'No open PRs';
+      const note = state.error ? `⚠️ ${state.error}` : state.loading && !state.fetchedAt ? 'Loading…' : state.emptyNote ?? (this.kind === 'issues' ? 'No open issues 🎉' : 'No open PRs');
       g.font = '800 40px Nunito, ui-rounded, system-ui, sans-serif';
       const lines = wrap(g, note.replace(/`/g, ''), 760, 4);
       const boxH = 60 + lines.length * 50;
@@ -292,7 +293,14 @@ export class QueueBoardTexture {
     const running = state.tasks.filter((t) => t.status === 'running');
     const queued = state.tasks.filter((t) => t.status === 'queued');
     const done = state.tasks.filter((t) => t.status === 'done').slice(-3).reverse();
-    const rows = [
+    const raft = state.raftBoard;
+    const raftTasks = raft ? activeRaftTasks(raft.items) : [];
+    const rows = raft ? raftTasks.map(task => ({
+      icon: '•',
+      text: `${task.ref.split(':').at(-1)} ${task.title}`,
+      side: `${RAFT_TASK_LABEL[task.status]}${task.assignee ? ` · ${task.assignee}` : ''}`,
+      color: '#2b2d42',
+    })) : [
       ...running.map((t) => {
         const w = t.workerId ? workers.get(t.workerId) : undefined;
         const st = { starting: 'starting', idle: 'ready', working: 'working', needs_input: 'needs input ✋', done: 'done', exited: 'stopped', offline: 'asleep' }[w?.status ?? 'working'];
@@ -306,8 +314,8 @@ export class QueueBoardTexture {
         color: '#8a8f98',
       })),
     ];
-    const summary = state.maxWorkers === 0 ? 'paused' : `${running.length} working · ${queued.length} waiting · up to ${state.maxWorkers} at once`;
-    const key = JSON.stringify([rows, summary]);
+    const summary = raft ? (raft.channel ? `${raft.channel} · ${raftTasks.length} open` : 'Raft') : state.maxWorkers === 0 ? 'paused' : `${running.length} working · ${queued.length} waiting · up to ${state.maxWorkers} at once`;
+    const key = JSON.stringify([rows, summary, raft?.unavailable]);
     if (key === this.drawn) return;
     this.drawn = key;
     const g = this.ctx;
@@ -332,7 +340,7 @@ export class QueueBoardTexture {
     g.textAlign = 'left';
     g.fillStyle = '#1f5fbf';
     g.font = `900 52px ${font}`;
-    g.fillText('Task queue', 40, 76);
+    g.fillText(raft ? 'Raft task queue' : 'Task queue', 40, 76);
     // A hand-drawn underline.
     g.strokeStyle = '#1f5fbf';
     g.lineWidth = 5;
@@ -350,10 +358,10 @@ export class QueueBoardTexture {
       g.textAlign = 'center';
       g.fillStyle = '#2b2d42';
       g.font = `900 50px ${font}`;
-      g.fillText('Nothing queued', W / 2, H / 2 - 10);
+      g.fillText(raft ? (raft.unavailable ? 'Raft task board unavailable' : raft.channel ? 'No open Raft tasks' : 'Loading Raft tasks…') : 'Nothing queued', W / 2, H / 2 - 10);
       g.fillStyle = '#6b7280';
       g.font = `700 30px ${font}`;
-      g.fillText('Add issues from the 📌 Issues board, or press E here', W / 2, H / 2 + 44);
+      g.fillText(raft ? 'Press E to open the queue' : 'Add issues from the 📌 Issues board, or press E here', W / 2, H / 2 + 44);
       g.textAlign = 'left';
       this.texture.needsUpdate = true;
       return;

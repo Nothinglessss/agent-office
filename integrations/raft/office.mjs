@@ -9,6 +9,7 @@ import { promisify } from 'node:util';
 import { createGitHubIssueFeed } from './github-issues.mjs';
 import { createDeskProjection, parseRoster } from './roster.mjs';
 import { createRosterStream } from './roster-stream.mjs';
+import { readPublicTaskBoard } from './raft-tasks.mjs';
 import { WebSocketServer } from 'ws';
 
 const exec = promisify(execFile);
@@ -17,6 +18,12 @@ const publicDir = resolve(base, '../../dist/public');
 const welcome = JSON.parse(await readFile(resolve(base, 'welcome.json'), 'utf8'));
 const raft = process.argv[2] ?? 'raft';
 const sessionAgents = process.env.RAFT_OFFICE_SESSION_AGENTS;
+const taskChannel = process.env.RAFT_OFFICE_TASK_CHANNEL;
+const raftServerSlug = process.env.RAFT_OFFICE_SERVER_SLUG;
+const tasksUrl = raftServerSlug && /^[a-z0-9-]+$/.test(raftServerSlug)
+  ? `https://app.raft.build/s/${raftServerSlug}/tasks`
+  : undefined;
+const readRaft = async args => (await exec(raft, args, { timeout: 8000, maxBuffer: 256 * 1024 })).stdout;
 async function readSessionLabels() {
   if (!sessionAgents) return {};
   try {
@@ -46,8 +53,42 @@ function send(ws, message) {
   ws.send(JSON.stringify(message));
 }
 
-const issues = createGitHubIssueFeed(process.env.RAFT_OFFICE_GITHUB_REPO, (state) => {
-  for (const ws of sockets.clients) send(ws, { t: 'gh.issues', state });
+const workViews = new WeakMap();
+const unconnectedPulls = { ...welcome.pulls, readOnly: true, emptyNote: 'GitHub pull requests are not connected.' };
+let raftBoard;
+function boardView(ws, board) {
+  if (!taskChannel) return undefined;
+  const view = workViews.get(ws);
+  const focused = view?.focus === 'project';
+  return { scope: focused && !view.across.has(board) ? 'project' : 'all', focused };
+}
+function issueState(ws) {
+  return { ...(issues?.snapshot() ?? welcome.issues), workView: boardView(ws, 'issues') };
+}
+function queueState(ws) {
+  if (!taskChannel) return welcome.queue;
+  return { ...welcome.queue, raftBoard: { ...(raftBoard ?? { items: [] }), workView: boardView(ws, 'queue') } };
+}
+function pushWorkView(ws) {
+  send(ws, { t: 'gh.issues', state: issueState(ws) });
+  send(ws, { t: 'queue', state: queueState(ws) });
+}
+function updateQueue() {
+  for (const ws of sockets.clients) send(ws, { t: 'queue', state: queueState(ws) });
+}
+async function refreshTaskBoard() {
+  if (!taskChannel) return;
+  try {
+    raftBoard = { ...await readPublicTaskBoard(taskChannel, readRaft), tasksUrl };
+  } catch {
+    // Drop cached task metadata whenever the public board cannot be verified.
+    raftBoard = { items: [], unavailable: true };
+  }
+  updateQueue();
+}
+
+const issues = createGitHubIssueFeed(process.env.RAFT_OFFICE_GITHUB_REPO, () => {
+  for (const ws of sockets.clients) send(ws, { t: 'gh.issues', state: issueState(ws) });
 });
 
 let busy = false;
@@ -74,20 +115,25 @@ async function refresh() {
   lastReadStartedAt = Date.now();
   const priorWorkers = projectDesks(snapshot);
   try {
-    const [{ stdout }, labels] = await Promise.all([
-      exec(raft, ['server', 'info', '--agents'], { timeout: 8000, maxBuffer: 128 * 1024 }),
+    const [stdout, labels] = await Promise.all([
+      readRaft(['server', 'info', '--agents']),
       readSessionLabels(),
+      refreshTaskBoard(),
     ]);
     const agents = parseRoster(stdout).map(agent => {
       const label = Object.hasOwn(labels, agent.handle) ? labels[agent.handle] : undefined;
       return agent.accountState === 'active' && label ? { ...agent, sessionLabel: label } : agent;
     });
-    snapshot = { schemaVersion: 1, agents, observedAt: new Date().toISOString(), feedHealth: 'fresh' };
+    snapshot = {
+      schemaVersion: 1, agents, observedAt: new Date().toISOString(), feedHealth: 'fresh',
+      ...(raftBoard?.channel ? { workViewChannel: raftBoard.channel } : {}),
+    };
   } catch {
     if (snapshot.feedHealth !== 'stale' || snapshot.observedAt === null) console.error('Raft roster refresh failed');
     snapshot = {
       ...snapshot,
       agents: snapshot.agents.map(({ sessionLabel: _, ...agent }) => agent),
+      workViewChannel: raftBoard?.channel,
       feedHealth: 'stale',
     };
   } finally {
@@ -170,10 +216,17 @@ server.on('upgrade', (req, socket, head) => {
   }
   sockets.handleUpgrade(req, socket, head, (ws) => {
     const workers = projectDesks(snapshot);
+    const url = new URL(req.url, 'http://local');
+    workViews.set(ws, {
+      focus: taskChannel && url.searchParams.get('raftView') === 'project' ? 'project' : 'all',
+      across: new Set(),
+    });
     send(ws, {
       ...welcome,
       project: { ...welcome.project, raftViewer: true },
-      issues: issues?.snapshot() ?? welcome.issues,
+      issues: issueState(ws),
+      pulls: unconnectedPulls,
+      queue: queueState(ws),
       floors: [{ ...welcome.floors[0], workers: workers.length,
         busy: workers.filter(({ status }) => status === 'working').length }],
       workers,
@@ -184,10 +237,21 @@ server.on('upgrade', (req, socket, head) => {
         const message = JSON.parse(raw);
         if (message?.t === 'ping' && Number.isFinite(message.at)) {
           send(ws, { t: 'pong', at: message.at, now: Date.now() });
+        } else if (message?.t === 'raft.view' && taskChannel && ['all', 'project'].includes(message.view)) {
+          workViews.set(ws, { focus: message.view, across: new Set() });
+          pushWorkView(ws);
+        } else if (message?.t === 'raft.board-scope' && taskChannel &&
+            ['issues', 'queue'].includes(message.board) && ['all', 'project'].includes(message.scope)) {
+          const view = workViews.get(ws);
+          if (view.focus !== 'project') return;
+          if (message.scope === 'all') view.across.add(message.board);
+          else view.across.delete(message.board);
+          if (message.board === 'issues') send(ws, { t: 'gh.issues', state: issueState(ws) });
+          else send(ws, { t: 'queue', state: queueState(ws) });
         } else if (message?.t === 'gh.refresh') {
           void issues?.refresh();
         } else if (typeof message?.t === 'string' &&
-            /^(gh\.|worker\.|term\.|station\.|chat$|floor\.)/.test(message.t)) {
+            /^(gh\.|queue\.|worker\.|term\.|station\.|chat$|floor\.)/.test(message.t)) {
           send(ws, { t: 'toast', level: 'info', text: 'Read-only trial. Manage agents in Raft.' });
         }
       } catch { /* Malformed frames have no effect. */ }
