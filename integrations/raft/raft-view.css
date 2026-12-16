@@ -113,26 +113,53 @@ body:has(#modal-root > .backdrop) .raft-roster { visibility: hidden; }
 .raft-codex-pane[hidden] { display: none; }
 .raft-codex-pane > details { margin: 0 1rem .85rem; }
 .raft-codex-native { padding: .65rem 1rem; }
-.raft-native-status { font-weight: 650; }
-.raft-native-events {
-  max-height: min(36vh, 18rem);
+.raft-codex-native > [role="status"], .raft-codex-summary-status {
+  margin: .15rem 0 .65rem;
+  color: #425477;
+}
+.raft-codex-summary-status:empty { display: none; }
+.raft-codex-thread-picker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .4rem .7rem;
+  margin-bottom: .65rem;
+  font-weight: 650;
+}
+.raft-codex-thread-picker[hidden], .raft-codex-history[hidden] { display: none; }
+.raft-codex-thread-picker select {
+  min-width: 0;
+  max-width: 100%;
+  padding: .45rem;
+  border: 1px solid #879bbb;
+  border-radius: .35rem;
+  background: #fffefe;
+  color: #20314d;
+  font: inherit;
+}
+.raft-codex-history {
+  max-height: min(55dvh, 27rem);
+  overflow-y: auto;
+  margin: .5rem 0;
   padding: 0;
-  margin: .75rem 0;
-  overflow: auto;
+  border: 1px solid #bccae1;
+  border-radius: .45rem;
   list-style: none;
 }
-.raft-native-event {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: .25rem .7rem;
-  padding: .55rem .45rem;
-  border-bottom: 1px solid #d2d9e7;
+.raft-codex-entry {
+  padding: .6rem .75rem;
   color: #20314d;
 }
-.raft-native-event time, .raft-native-duration {
-  white-space: nowrap;
-  color: #485679;
-  font-variant-numeric: tabular-nums;
+.raft-codex-entry + .raft-codex-entry { border-top: 1px solid #d2d9e7; }
+.raft-codex-entry[data-kind="summary"] { background: #eef2fb; }
+.raft-codex-entry .raft-codex-entry-meta {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .3rem .65rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
-.raft-native-duration { margin-inline-start: auto; }
+.raft-codex-entry-meta time { color: #485679; }
+.raft-codex-entry p { margin: .35rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }

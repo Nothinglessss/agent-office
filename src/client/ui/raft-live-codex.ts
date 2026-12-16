@@ -1,12 +1,10 @@
 import { h } from './dom';
-import { renderNativeActivity, type NativeActivity } from './raft-native-activity';
 
 type LiveSnapshot = {
   available: boolean;
   active: boolean;
   target?: string;
   serverUrl?: string;
-  activity?: NativeActivity[];
   messages: Array<{ id: string; at: string; author: string; text: string; kind: 'request' | 'reply' }>;
 };
 
@@ -34,10 +32,9 @@ function requestDraft(agent: string, serverUrl: string, target: string) {
     feedback);
 }
 
-export function subscribeRaftLiveCodex(agent: string, panel: HTMLElement, native: HTMLElement): () => void {
+export function subscribeRaftLiveCodex(agent: string, panel: HTMLElement): () => void {
   const status = h('p', { role: 'status' }, 'Loading Raft messages…');
   const details = h('div');
-  native.append(h('p', { role: 'status' }, 'Connecting to Codex…'));
   panel.append(status, details);
   let composer: HTMLDetailsElement | undefined;
   const controller = new AbortController();
@@ -54,7 +51,6 @@ export function subscribeRaftLiveCodex(agent: string, panel: HTMLElement, native
     const wasAtEnd = !oldLog || oldLog.scrollHeight - scrollPosition - oldLog.clientHeight < 40;
     status.textContent = snapshot.available ? '' : 'No live Raft conversation is connected for this desk.';
     status.hidden = snapshot.available;
-    renderNativeActivity(native, snapshot.available, snapshot.active, snapshot.target, snapshot.activity ?? []);
     const content: HTMLElement[] = [];
     if (snapshot.available && snapshot.target) {
       content.push(h('p', { class: 'raft-live-scope' }, snapshot.target));

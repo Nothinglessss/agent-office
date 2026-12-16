@@ -14,8 +14,8 @@ The resolver reads metadata and leaves command execution to the operator. The na
 
 ## Browse Codex threads from SSH
 
-In the office, open **Codex IDE → Open thread viewer over SSH**. Copy the command and run it on the agent’s Computer. For example, run `raft-office-session --view Carnation` for the configured Carnation desk.
+From an SSH shell on the agent’s Computer, run `raft-office-session --view Carnation` for the configured Carnation desk. To browse history in Agent Office itself, open [Codex IDE](raft-viewer.md) at the agent’s desk.
 
 The viewer lists the agent’s verified local Codex threads, with the active thread first. Use the arrow keys and Enter to open one, Page Up and Page Down to scroll, End to follow new entries, Esc to return to the thread list, and q to quit. Use `--view --plain` to print recent entries from the active thread without an interactive terminal.
 
-The terminal viewer reads saved public-facing messages, plan entries, tool activity, and any user-visible reasoning summaries emitted by Codex. It keeps recent history bounded and refreshes as the rollout grows. The viewer uses the existing SSH permissions, reads the saved files, and leaves the running agent connected. The office browser receives the command to copy. See [Codex’s user-visible summary events](https://learn.chatgpt.com/docs/app-server#item-deltas).
+The terminal viewer reads saved public-facing messages, plan entries, tool activity, and any user-visible reasoning summaries emitted by Codex. It keeps recent history bounded and refreshes as the rollout grows. The viewer uses the existing SSH permissions, reads the saved files, and leaves the running agent connected. See [Codex’s user-visible summary events](https://learn.chatgpt.com/docs/app-server#item-deltas).

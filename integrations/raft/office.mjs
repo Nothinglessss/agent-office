@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import { basename, dirname, extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { createBrowserCodex } from './browser-codex.mjs';
 import { createLiveCodex } from './live-codex.mjs';
 import { createGitHubIssueFeed } from './github-issues.mjs';
 import { createDeskProjection, parseRoster } from './roster.mjs';
@@ -60,12 +61,25 @@ let raftBoard;
 let boardVerifiedAt = 0;
 const liveCodexHandle = process.env.RAFT_OFFICE_CODEX_LIVE_HANDLE;
 const liveCodexTarget = process.env.RAFT_OFFICE_CODEX_LIVE_TARGET;
-const liveCodex = createLiveCodex({
+const sessionScope = {
   handle: liveCodexHandle,
   target: liveCodexTarget,
-  serverUrl: tasksUrl?.replace(/\/tasks$/, ''),
   isPublic: channel => taskChannel === channel && raftBoard?.channel === channel && Date.now() - boardVerifiedAt < 45000,
   resolveMessage: id => readRaft(['message', 'resolve', id]),
+};
+const codexHistory = createBrowserCodex({
+  ...sessionScope,
+  read: async () => {
+    if (!sessionAgents) return [];
+    const { stdout } = await exec('python3',
+      [resolve(base, 'browser_codex.py'), sessionAgents, liveCodexHandle, liveCodexTarget],
+      { timeout: 6000, maxBuffer: 2 * 1024 * 1024 });
+    return JSON.parse(stdout);
+  },
+});
+const liveCodex = createLiveCodex({
+  ...sessionScope,
+  serverUrl: tasksUrl?.replace(/\/tasks$/, ''),
   read: async () => {
     if (!sessionAgents) return { available: false };
     const { stdout } = await exec('python3',
@@ -199,6 +213,12 @@ const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://local');
     const path = decodeURIComponent(url.pathname);
+    if (path === '/raft-codex-history.json') {
+      const history = await codexHistory(url.searchParams.get('agent'), url.searchParams.get('thread'));
+      if (!history) return res.writeHead(404).end();
+      return res.writeHead(200, { 'content-type': mimes['.json'], 'cache-control': 'no-store' })
+        .end(req.method === 'HEAD' ? '' : JSON.stringify(history));
+    }
     if (path === '/raft-codex-live.json') {
       const stream = await liveCodex(url.searchParams.get('agent'));
       if (!stream) return res.writeHead(404).end();
