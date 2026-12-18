@@ -38,13 +38,14 @@ export function openRaftQueue() {
     const board = store.queue.raftBoard;
     scope.update(board?.workView);
     boardLink.href = board?.tasksUrl ?? 'https://app.raft.build/';
-    header.textContent = board?.channel ? `Raft task queue · ${board.channel}` : 'Raft task queue';
-    if (!board?.channel) {
+    header.textContent = board?.channel ? `Raft task queue · ${board.channel}` : 'Raft task queue · All projects';
+    if (!board?.channel && !board?.channels?.length) {
       body.replaceChildren(h('p', {}, board?.unavailable ? 'Raft task board unavailable' : 'Loading the Raft task board…'));
       return;
     }
     const live = activeRaftTasks(board.items);
     body.replaceChildren(live.length ? list(live) : h('p', {}, 'No open Raft tasks'));
+    if (board.unavailable) body.prepend(h('p', {}, 'Some project boards are unavailable.'));
     const past = board.items.filter(task => ['done', 'closed'].includes(task.status));
     if (past.length) {
       completed.querySelector('ul')?.remove();

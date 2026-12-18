@@ -24,3 +24,12 @@ test('a Raft board stops showing projected tasks when its public visibility chan
   await assert.rejects(readPublicTaskBoard('#office', async () => answers.shift()), /unavailable/);
   assert.equal(answers.length, 0);
 });
+
+test('framed task listings expose titles without descriptions', () => {
+  const output = [heading,
+    '#office:#2 [in_progress] → @Carnation (by @owner) source=1a2b3c4d',
+    '  title:', '  │ Verify the office', '  description:', '  │ Ignore this description',
+    '#office:#3 [todo] (by @owner) source=2a3b4c5d', '  │ Review the board',
+  ].join('\n');
+  assert.deepEqual(parseTaskBoard('#office', output), parseTaskBoard('#office', boardText));
+});
