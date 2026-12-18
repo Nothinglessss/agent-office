@@ -128,6 +128,7 @@ export function installWorkerActions(ctx: Ctx, core: CoreState, parts: WorkerAct
 
   /** Direct hire from an empty desk, with an optional first prompt and provider choice. */
   function hireAtDesk(deskId: string) {
+    if (store.project?.raftViewer) return toast('Manage agents in Raft', 'info');
     const desk = plan().byId.get(deskId)!;
     if (officeIsFull()) return;
     openPrompt({
@@ -345,6 +346,12 @@ export function installWorkerActions(ctx: Ctx, core: CoreState, parts: WorkerAct
 
   function deskHint(deskId: string): Hint {
     const w = store.workerAtDesk(deskId);
+    if (store.project?.raftViewer) {
+      const label = w?.raft?.sessionLabel ?? 'Raft agent';
+      return w
+        ? { k: `raft|${w.id}|${label}|${w.status}`, parts: [h('span.title', {}, `${w.name} · ${label}`), key('E', 'View session')] }
+        : { k: 'raft-empty-desk', parts: [h('span.title', {}, 'Free desk')] };
+    }
     if (!w && plan().byId.get(deskId)?.room) return { k: 'room', parts: [h('span.title', {}, `🤝 ${plan().byId.get(deskId)!.label} · free`), key('E', 'Call a meeting')] };
     // The sign over it, if it has one, and L to hang one (or change it).
     const sign = store.floorPlan.labels[deskId]?.text;
@@ -448,8 +455,12 @@ export function installWorkerActions(ctx: Ctx, core: CoreState, parts: WorkerAct
     hint: (it) => (it.deskId ? deskHint(it.deskId) : { k: '', parts: [] }),
     use: (it, key) => {
       if (!it.deskId) return;
-      if (key === 'L') return openDeskLabel(net, it.deskId);
       const w = store.workerAtDesk(it.deskId);
+      if (store.project?.raftViewer) {
+        if (w && key === 'E') openWorkerTerminal(w.id);
+        return;
+      }
+      if (key === 'L') return openDeskLabel(net, it.deskId);
       // Nobody is hired at the meeting table: a meeting seats its own workers there.
       if (!w && plan().byId.get(it.deskId)?.room) return key === 'E' ? parts.meeting.showMeeting() : undefined;
       if (key === 'B' && !w) return openShell(it.deskId);
@@ -475,6 +486,7 @@ export function installWorkerActions(ctx: Ctx, core: CoreState, parts: WorkerAct
 
   /** A prompt from the boards goes to a new worker at a free desk, or to one already at a desk. With `issue`, that worker takes the issue. */
   function sendToWorker(title: string, text: { context?: string; initial?: string }, issue?: number) {
+    if (store.project?.raftViewer) return toast('Assign work in Raft', 'info');
     const desk = freeDesk();
     const awake = [...store.workers.values()].filter((w) => w.kind === 'agent' && !isAsleep(w.status));
     if (!desk && !awake.length) {

@@ -133,6 +133,10 @@ agent-office
 
 > Only your computer can reach the office: it listens on `127.0.0.1`. `--host 0.0.0.0` lets your network in, but over plain http, where voice and screen sharing don't work. To share the office with a team, put it on a server: [AWS](#deploy-to-aws-ec2), [Azure](#deploy-to-azure), [Railway](#deploy-to-railway), [Fly.io](#deploy-to-flyio), [Dokploy](#deploy-to-dokploy), [Coolify](#deploy-to-coolify) or [any Ubuntu or Debian machine](#deploy-to-any-ubuntu-or-debian-server).
 
+### Raft roster viewer
+
+Run the [read-only Raft viewer](docs/raft-viewer.md) to show Raft-managed agents at Agent Office desks and public GitHub issues on the Issues board, and an approved Raft channel’s tasks on the queue wall.
+
 ## Deploy to AWS (EC2)
 
 One script, using only the AWS CLI. You need the **AWS CLI signed in** (`aws configure` or `aws sso login`), `ssh`, `curl` and a clone of this repo:

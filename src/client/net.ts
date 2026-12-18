@@ -24,7 +24,22 @@ export class Net {
     private where: () => Spot | null,
     /** On the 2D view: in the office without standing anywhere in it (see PeerInfo.lite). */
     private lite = false,
-  ) {}
+  ) {
+    if (typeof document === 'undefined') return;
+    document.addEventListener('raft-office:work-view', (event) => {
+      if (!(event instanceof CustomEvent) || !['all', 'project'].includes(event.detail)) return;
+      if (this.ws?.readyState === WebSocket.OPEN) {
+        this.ws.send(JSON.stringify({ t: 'raft.view', view: event.detail }));
+      }
+    });
+    document.addEventListener('raft-office:board-scope', (event) => {
+      if (!(event instanceof CustomEvent) || !['issues', 'queue'].includes(event.detail?.board) ||
+          !['all', 'project'].includes(event.detail?.scope)) return;
+      if (this.ws?.readyState === WebSocket.OPEN) {
+        this.ws.send(JSON.stringify({ t: 'raft.board-scope', board: event.detail.board, scope: event.detail.scope }));
+      }
+    });
+  }
 
   onMessage(h: Handler) {
     this.handlers.push(h);
@@ -42,6 +57,8 @@ export class Net {
     const floor = store.floor ?? lastFloor();
     if (floor) q.set('floor', floor);
     if (this.lite) q.set('lite', '1');
+    const raftView = new URLSearchParams(location.search).get('raftView');
+    if (raftView === 'project') q.set('raftView', raftView);
     const at = this.where();
     if (floor && at?.floor === floor) {
       for (const k of ['x', 'y', 'z'] as const) q.set(k, at[k].toFixed(2));

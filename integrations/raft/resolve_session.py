@@ -51,6 +51,7 @@ def verify_codex(codex_home, workspace, session_id):
     cwd = meta.get("cwd")
     if not isinstance(cwd, str) or Path(cwd).resolve() != workspace:
         raise ValueError("Codex rollout belongs to a different workspace")
+    return "vscode" if meta.get("source") == "vscode" else None
 
 
 def verify_agy(agy_home, session_id):
@@ -70,8 +71,9 @@ def resolve_session(agent_id, raft_home, codex_home, agy_home):
     summary_path = raft_home / "agent-session-summaries" / f"{agent_id}.json"
     runtime, session_id = read_binding(summary_path)
 
+    client = None
     if runtime == "codex":
-        verify_codex(codex_home, workspace, session_id)
+        client = verify_codex(codex_home, workspace, session_id)
     else:
         verify_agy(agy_home, session_id)
 
@@ -86,6 +88,7 @@ def resolve_session(agent_id, raft_home, codex_home, agy_home):
     return {
         "agentId": agent_id,
         "runtime": runtime,
+        **({"client": client} if client else {}),
         "sessionId": session_id,
         "workspace": str(workspace),
         "resumeArguments": native_args,

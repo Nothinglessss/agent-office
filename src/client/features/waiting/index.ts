@@ -3,6 +3,7 @@
  * compass points to the ones you can't see. Also going to a worker's desk, opening its terminal
  * (waking it if it's asleep) and its changes, the search over every terminal, and the task queue's window.
  */
+import { openRaftSession } from '../../ui/raft-session';
 import * as THREE from 'three';
 import { isAsleep } from '../../../shared/status';
 import type { Ctx } from '../../core/context';
@@ -113,6 +114,7 @@ export function installWaiting(ctx: Ctx, core: CoreState, parts: Pick<Parts, 'wo
   function openWorkerTerminal(id: string, find?: TerminalFind) {
     const w = store.workers.get(id);
     if (!w) return;
+    if (w.raft) return openRaftSession(w);
     const { actions } = parts;
     if (w.lost) return actions.fixLostWorktree(w);
     if (isAsleep(w.status)) actions.resumeWorker(w);

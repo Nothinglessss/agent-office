@@ -1,0 +1,51 @@
+.raft-roster {
+  position: fixed;
+  z-index: 45;
+  top: 4rem;
+  right: 1rem;
+  width: min(17rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 8rem);
+  overflow: auto;
+  padding: .8rem;
+  border: 1px solid #4c5568;
+  border-radius: .75rem;
+  background: #182132f2;
+  color: #f3f6fc;
+  font: .82rem system-ui, sans-serif;
+  box-sizing: border-box;
+}
+/* The 3D app creates its own stacking context, so covering the viewport needs an explicit state. */
+body:has(#modal-root > .backdrop) .raft-roster { visibility: hidden; }
+.raft-roster summary { cursor: pointer; font-weight: 750; }
+.raft-roster ul { list-style: none; margin: 0 0 .6rem; padding: 0; }
+.raft-roster li { display: grid; gap: .12rem; border-top: 1px solid #394358; padding: .38rem 0; }
+.raft-roster p, .raft-roster li span { color: #bac5db; margin: .45rem 0; }
+.raft-roster li span { margin: 0; }
+.raft-roster [data-state="working"] { color: #ffd083; }
+.raft-roster :is([data-state="online"], [data-state="idle"]) { color: #8ae1b7; }
+.raft-roster :is([data-state="blocked"], [data-state="error"]) { color: #ffa9cb; }
+.raft-roster a { color: #b2ceff; }
+
+.raft-roster .raft-session-button {
+  justify-self: start;
+  padding: .15rem .5rem;
+  border: 1px solid #829dcc;
+  border-radius: .35rem;
+  background: #283b5b;
+  color: #f3f6fc;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.raft-roster .raft-session-button:focus-visible { outline: 2px solid #b2ceff; outline-offset: 2px; }
+
+.raft-work-view:not([hidden]) { display: grid; gap: .2rem; margin: .5rem 0; font-weight: 650; }
+.raft-roster .raft-work-view select {
+  min-width: 0;
+  padding: .25rem;
+  border: 1px solid #829dcc;
+  border-radius: .3rem;
+  background: #283b5b;
+  color: #f3f6fc;
+  font: inherit;
+}

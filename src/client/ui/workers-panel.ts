@@ -14,19 +14,19 @@ export function renderWorkers(onOpen: (id: string) => void) {
   const workers = needyFirst(store.workers.values());
   for (const w of workers) {
     const asking = w.status === 'needs_input' && !w.lost;
-    const provider = w.kind === 'agent' ? providerLabel(w.provider, store.project) : null;
-    const providerKind = w.kind === 'agent' ? resolvedProvider(w.provider, store.project) : undefined;
-    const usageState = w.kind === 'agent' ? providerUsageState(w.provider, store.project, w.usage) : undefined;
+    const provider = w.kind === 'agent' && !w.raft ? providerLabel(w.provider, store.project) : null;
+    const providerKind = w.kind === 'agent' && !w.raft ? resolvedProvider(w.provider, store.project) : undefined;
+    const usageState = w.kind === 'agent' && !w.raft ? providerUsageState(w.provider, store.project, w.usage) : undefined;
     const waiting = usageState === 'waiting' ? providerWaitingLabel(providerKind, store.project) : '';
     const usageNote = usageState === 'untracked' ? ' · usage untracked' : waiting ? ` · ${waiting}` : '';
-    const badge = w.kind === 'agent' ? modelBadge(w.provider, w.model, w.effort, w.usage?.model) : undefined;
-    const sub = [provider && `⚙️ ${provider}${badge ? ` · ${badge}` : ''}${usageNote}`, w.worktree && `🌿 ${w.worktree.branch}`, w.repos?.length && `🗂️ ${w.repos.length + 1} repos`, w.pr && `🔀 PR #${w.pr.number}`, w.activity || w.title || w.prompt].filter(Boolean).join(' · ');
+    const badge = w.kind === 'agent' && !w.raft ? modelBadge(w.provider, w.model, w.effort, w.usage?.model) : undefined;
+    const sub = [w.raft?.sessionLabel, provider && `⚙️ ${provider}${badge ? ` · ${badge}` : ''}${usageNote}`, w.worktree && `🌿 ${w.worktree.branch}`, w.repos?.length && `🗂️ ${w.repos.length + 1} repos`, w.pr && `🔀 PR #${w.pr.number}`, w.activity || w.title || w.prompt].filter(Boolean).join(' · ');
     // What it's stopped on, and since when, on a line of its own under its name.
     const ask = asking ? h('span.ask', {}, `🙋 ${w.activity ?? 'Waiting on an answer'}${w.waitingSince ? ` · ${timeAgo(w.waitingSince)}` : ''}`) : null;
     ul.append(
       h(
         'li',
-        { class: asking ? 'needs-you-row' : '', onclick: () => onOpen(w.id), title: asking ? `${w.name} needs you: open its terminal to answer` : `Open ${w.name}'s terminal` },
+        { class: asking ? 'needs-you-row' : '', onclick: () => onOpen(w.id), title: w.raft ? `View ${w.name}’s Raft session` : asking ? `${w.name} needs you: open its terminal to answer` : `Open ${w.name}'s terminal` },
         h('span.dot', { style: `background:${w.color}` }),
         h('span.name', {}, w.name, sub ? h('span.sub', {}, sub) : null,
           usageState === 'tracked' && w.usage ? h('span.cost', { title: usageTitle(w.usage, providerKind) }, usageLabel(w.usage, providerKind)) : null),

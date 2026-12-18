@@ -17,6 +17,8 @@ import type { ServicesState } from './settings.js';
 import type { JailState, WorkerInfo } from './workers.js';
 
 export interface ProjectInfo {
+  /** Work and sessions in this floor are managed by Raft. */
+  raftViewer?: true;
   name: string;
   dir: string;
   branch?: string;

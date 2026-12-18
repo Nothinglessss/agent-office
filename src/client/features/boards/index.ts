@@ -3,6 +3,7 @@
  * someone's carrying around), the PR board, the services board, the task queue, the machine monitor
  * and the meeting room's two. What E does at each is defined with it.
  */
+import { queueOpenCount } from '../../../shared/raft-queue';
 import type * as THREE from 'three';
 import type { GhIssue } from '../../../shared/protocol';
 import type { Ctx } from '../../core/context';
@@ -104,13 +105,18 @@ export function installBoards(ctx: Ctx, deps: BoardsDeps) {
     reach: 9,
     hint: () => {
       const aimedNote = deps.aimedNote();
-      if (aimedNote) return { k: String(aimedNote.number), parts: [hintTitle(clip(`📌 #${aimedNote.number} ${aimedNote.title}`, 60)), key('E', 'Take it'), key('O', 'Read it')] };
-      return issuesTex.hasNotes ? { k: 'notes', parts: [hintTitle('📌 Issues board'), key('E', 'Open'), aside('or point at a note to take it')] } : boardHint('📌 Issues board');
+      const readOnly = store.issues.readOnly;
+      if (aimedNote) {
+        const title = hintTitle(clip(`📌 #${aimedNote.number} ${aimedNote.title}`, 60));
+        return { k: String(aimedNote.number), parts: readOnly ? [title, key('E', 'Read it')] : [title, key('E', 'Take it'), key('O', 'Read it')] };
+      }
+      if (!issuesTex.hasNotes || readOnly) return boardHint('📌 Issues board');
+      return { k: 'notes', parts: [hintTitle('📌 Issues board'), key('E', 'Open'), aside('or point at a note to take it')] };
     },
     use: (_it, key, note) => {
       // A note on the issues board: E takes it straight off the cork, O opens it to read first.
+      if (note && (key === 'O' || (key === 'E' && store.issues.readOnly))) return openIssue(note, ctx.net, deps.boardActions());
       if (note && key === 'E') return deps.pickUp(note);
-      if (note && key === 'O') return openIssue(note, ctx.net, deps.boardActions());
       if (key === 'E') openBoard('issues', ctx.net, deps.boardActions());
     },
   });
@@ -127,7 +133,7 @@ export function installBoards(ctx: Ctx, deps: BoardsDeps) {
   ctx.interactions.define('queue', {
     reach: 9,
     hint: () => {
-      const n = store.queue.tasks.filter((t) => t.status !== 'done').length;
+      const n = queueOpenCount(store.queue);
       return { k: String(n), parts: [hintTitle(`📋 Task queue${n ? ` · ${n}` : ''}`), key('E', 'Open')] };
     },
     use: onE(() => deps.showQueue()),
