@@ -49,3 +49,41 @@ body:has(#modal-root > .backdrop) .raft-roster { visibility: hidden; }
   color: #f3f6fc;
   font: inherit;
 }
+
+.raft-live-codex { padding: .65rem 1rem; }
+.raft-live-codex[hidden], .raft-live-request[hidden] { display: none; }
+.raft-live-scope { color: #485679; }
+.raft-live-codex a { color: #284885; }
+.raft-live-messages {
+  display: grid;
+  gap: .65rem;
+  max-height: min(32vh, 19rem);
+  padding: 0 .25rem 0 0;
+  list-style: none;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.raft-live-message {
+  padding: .65rem .75rem;
+  color: #20314d;
+  border: 1px solid #9cabc8;
+  border-radius: .55rem;
+  background: #ecf1fa;
+}
+.raft-live-message[data-kind="reply"] { border-color: #9aad9c; background: #e9f2e7; }
+.raft-live-meta { display: flex; justify-content: space-between; gap: .75rem; }
+.raft-live-meta time { color: #4a5671; font-size: .9em; }
+.raft-live-message p { margin: .4rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.raft-live-request { margin-top: .8rem; padding-top: .6rem; border-top: 1px solid #9cabc8; }
+.raft-live-request textarea {
+  width: 100%;
+  box-sizing: border-box;
+  margin: .5rem 0;
+  color: #20314d;
+  background: #fffefe;
+  border: 1px solid #6a80a0;
+  border-radius: .35rem;
+  padding: .55rem;
+  resize: vertical;
+}
+.raft-live-request-actions { display: flex; align-items: center; gap: .75rem; }

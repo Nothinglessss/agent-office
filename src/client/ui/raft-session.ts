@@ -1,12 +1,17 @@
 import type { WorkerInfo } from '../../shared/protocol';
 import { store } from '../state';
 import { h, openModal, STATUS_LABEL } from './dom';
+import { subscribeRaftLiveCodex } from './raft-live-codex';
 
 export function openRaftSession(worker: WorkerInfo) {
   const title = h('h2');
   const body = h('div.body');
-  const el = h('div.modal', { role: 'dialog', 'aria-label': `${worker.name} Raft session`, style: 'width:min(36rem,100%)' },
-    h('header', {}, title), body);
+  const stream = h('section', { class: 'raft-live-codex', 'aria-label': 'Live Codex activity' });
+  const handoff = h('details', {}, h('summary', {}, 'SSH handoff'), body);
+  const isCodex = worker.raft?.sessionLabel?.startsWith('Codex');
+  if (!isCodex) handoff.open = true;
+  const el = h('div.modal', { role: 'dialog', 'aria-label': `${worker.name} Raft session`, style: 'width:min(42rem,100%)' },
+    h('header', {}, title), ...(isCodex ? [stream] : []), handoff);
   const render = () => {
     const current = store.workers.get(worker.id);
     const label = current?.raft?.sessionLabel;
@@ -31,7 +36,8 @@ export function openRaftSession(worker: WorkerInfo) {
   };
   const feedback = h('p', { role: 'status' });
   const unsubscribe = store.on('workers', render);
-  openModal(el, { onClose: unsubscribe });
+  const stopStream = isCodex ? subscribeRaftLiveCodex(worker.id, stream) : undefined;
+  openModal(el, { onClose: () => { unsubscribe(); stopStream?.(); } });
   render();
 }
 
