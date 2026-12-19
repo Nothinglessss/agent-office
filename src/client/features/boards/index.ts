@@ -96,7 +96,7 @@ export function installBoards(ctx: Ctx, deps: BoardsDeps) {
     renderPullsBoard();
   });
   const servicesTex = new ServicesBoardTexture();
-  const renderServicesBoard = () => servicesTex.render(store.services.items, store.workers);
+  const renderServicesBoard = () => servicesTex.render(store.services.items, store.workers, store.services.raftVps);
   mountBoard(office.boardMeshes.services, servicesTex.texture, renderServicesBoard, ['services', 'workers']);
   const queueTex = new QueueBoardTexture();
   const renderQueueBoard = () => queueTex.render(store.queue, store.workers);

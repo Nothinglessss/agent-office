@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { activeRaftTasks, RAFT_TASK_LABEL } from '../../../shared/raft-queue';
-import type { GhIssue, GhPull, GhState, QueueState, QueueTask, ServiceInfo, WorkerInfo } from '../../../shared/protocol';
+import type { GhIssue, GhPull, GhState, QueueState, QueueTask, ServiceInfo, ServicesState, WorkerInfo } from '../../../shared/protocol';
 import { store, workerForPull } from '../../state';
 
 export const NOTE_COLORS = ['#fff7b0', '#ffd6e0', '#caffbf', '#bde0fe', '#ffe5b4'];
@@ -205,13 +205,15 @@ export class ServicesBoardTexture {
     this.texture.anisotropy = 8;
   }
 
-  render(items: ServiceInfo[], workers: Map<string, WorkerInfo>) {
-    const rows = items.map((s) => {
+  render(items: ServiceInfo[], workers: Map<string, WorkerInfo>, vps?: ServicesState['raftVps']) {
+    const rows = vps ? vps.items.map(service => ({
+      title: service.title, port: service.port, who: service.source, color: '#8d99ae',
+    })) : items.map((s) => {
       const w = workers.get(s.workerId);
       return { port: s.port, title: s.title || s.command, who: [w?.name ?? 'A worker', w?.worktree?.branch].filter(Boolean).join(' · '), color: w?.color ?? '#8d99ae' };
     });
     // Worker updates stream in constantly; only redraw when what's shown changes.
-    const key = JSON.stringify(rows);
+    const key = JSON.stringify([Boolean(vps), rows]);
     if (key === this.drawn) return;
     this.drawn = key;
     const g = this.ctx;
@@ -226,10 +228,10 @@ export class ServicesBoardTexture {
       g.textAlign = 'center';
       g.fillStyle = '#e9ecef';
       g.font = '900 52px Nunito, ui-rounded, system-ui, sans-serif';
-      g.fillText('No web servers running', W / 2, H / 2 - 20);
+      g.fillText(vps ? 'No configured VPS services found' : 'No web servers running', W / 2, H / 2 - 20);
       g.fillStyle = 'rgba(233,236,239,.6)';
       g.font = '700 32px Nunito, ui-rounded, system-ui, sans-serif';
-      g.fillText('When a worker starts one, it shows up here', W / 2, H / 2 + 36);
+      if (!vps) g.fillText('When a worker starts one, it shows up here', W / 2, H / 2 + 36);
       g.textAlign = 'left';
       this.texture.needsUpdate = true;
       return;
@@ -358,7 +360,7 @@ export class QueueBoardTexture {
       g.textAlign = 'center';
       g.fillStyle = '#2b2d42';
       g.font = `900 50px ${font}`;
-      g.fillText(raft ? (raft.unavailable ? 'Raft task board unavailable' : raft.channel ? 'No open Raft tasks' : 'Loading Raft tasks…') : 'Nothing queued', W / 2, H / 2 - 10);
+      g.fillText(raft ? (raft.unavailable ? 'A Raft task board is unavailable' : raft.channel || raft.channels?.length ? 'No open Raft tasks' : 'Loading Raft tasks…') : 'Nothing queued', W / 2, H / 2 - 10);
       g.fillStyle = '#6b7280';
       g.font = `700 30px ${font}`;
       g.fillText(raft ? 'Press E to open the queue' : 'Add issues from the 📌 Issues board, or press E here', W / 2, H / 2 + 44);

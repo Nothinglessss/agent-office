@@ -1,4 +1,5 @@
 """Tests for the rollout projection before Raft verifies the message IDs."""
+import json
 import unittest
 
 from live_codex import project
@@ -62,6 +63,25 @@ class LiveCodexTests(unittest.TestCase):
                      if entry["kind"] == "summary"]
         self.assertEqual(summaries, [{"kind": "summary", "at": AT, "source": "abcdef12",
                                       "text": "Checked the office view"}])
+
+
+    def test_browser_only_links_replies_for_finished_single_request_turns(self):
+        def request(identifier):
+            return event("user_message", message=f"[target={TARGET} msg={identifier} time=2026-12-16 10:24:00Z type=human] @owner: Check")
+
+        def reply(short_id):
+            output = f"Message sent to {TARGET}. Message ID: {short_id}-1111-4111-8111-111111111111."
+            return item("custom_tool_call_output", call_id=short_id,
+                        output=[{"text": json.dumps({"exit_code": 0, "output": output})}])
+
+        records = [
+            event("task_started"), request("abcdef12"), reply("11111111"), event("task_complete"),
+            event("task_started"), request("12345678"), request("abcdef12"), reply("22222222"), event("task_complete"),
+            event("task_started"), request("12345678"), reply("33333333"),
+        ]
+        links = {entry["source"]: entry.get("requestId")
+                 for entry in project(records, TARGET, history=True)["activity"] if entry["kind"] == "reply"}
+        self.assertEqual(links, {"11111111": "abcdef12", "22222222": None, "33333333": None})
 
 
 if __name__ == "__main__":

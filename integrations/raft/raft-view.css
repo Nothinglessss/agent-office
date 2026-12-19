@@ -163,3 +163,15 @@ body:has(#modal-root > .backdrop) .raft-roster { visibility: hidden; }
 }
 .raft-codex-entry-meta time { color: #485679; }
 .raft-codex-entry p { margin: .35rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.raft-codex-history-controls { display: flex; flex-wrap: wrap; gap: .4rem; }
+.raft-codex-history-controls[hidden] { display: none; }
+.raft-codex-history-controls [aria-pressed="true"] { background: #dbe6fd; color: #20314d; }
+.raft-codex-history.by-request { padding: .4rem; }
+.raft-codex-request { padding: .6rem; color: #20314d; overflow-wrap: anywhere; }
+.raft-codex-request + .raft-codex-request { border-top: 1px solid #d2d9e7; }
+.raft-codex-request summary { cursor: pointer; min-height: 2.75rem; }
+.raft-codex-request summary small { display: block; margin: .2rem 0 0 1rem; color: #485679; }
+.raft-codex-reply-preview { margin: .3rem 0 0 1rem; color: #485679; }
+.raft-codex-evidence { list-style: none; padding: 0; }
+.raft-codex-request details[open] + .raft-codex-reply-preview { display: none; }

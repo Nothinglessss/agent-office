@@ -105,7 +105,7 @@ agent-office
 
 ### Raft roster viewer
 
-Run the [read-only Raft viewer](docs/raft-viewer.md) to show Raft-managed agents at Agent Office desks, including an optional custom desk avatar, along with public GitHub issues and approved Raft tasks. In the desk’s Codex IDE panel, select a saved Codex thread to read its verified requests, replies, turn activity, and any saved user-visible reasoning summaries. Switch to Raft messages for the approved conversation and request draft.
+Run the [read-only Raft viewer](docs/raft-viewer.md) to show Raft-managed agents and custom desk avatars, public GitHub issues and PRs, approved projects’ Raft tasks, and configured VPS services. Use **Work view** to focus a project in your browser. In the desk’s Codex IDE panel, select a saved Codex thread to read its verified requests, replies, turn activity, and any saved user-visible reasoning summaries. Switch to Raft messages for the approved conversation and request draft.
 
 ## Deploy to AWS (EC2)
 

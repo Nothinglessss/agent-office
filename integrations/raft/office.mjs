@@ -9,9 +9,11 @@ import { promisify } from 'node:util';
 import { createBrowserCodex } from './browser-codex.mjs';
 import { createLiveCodex } from './live-codex.mjs';
 import { createGitHubIssueFeed } from './github-issues.mjs';
+import { createPullFeed } from './github-pulls.mjs';
+import { createVpsServices } from './vps-services.mjs';
 import { createDeskProjection, parseRoster } from './roster.mjs';
 import { createRosterStream } from './roster-stream.mjs';
-import { readPublicTaskBoard } from './raft-tasks.mjs';
+import { createRaftProjects } from './raft-projects.mjs';
 import { WebSocketServer } from 'ws';
 
 const exec = promisify(execFile);
@@ -28,6 +30,7 @@ const tasksUrl = raftServerSlug && /^[a-z0-9-]+$/.test(raftServerSlug)
   ? `https://app.raft.build/s/${raftServerSlug}/tasks`
   : undefined;
 const readRaft = async args => (await exec(raft, args, { timeout: 8000, maxBuffer: 256 * 1024 })).stdout;
+const raftProjects = createRaftProjects(taskChannel, process.env.RAFT_OFFICE_PROJECTS, readRaft);
 async function readSessionLabels() {
   if (!sessionAgents) return {};
   try {
@@ -59,14 +62,12 @@ function send(ws, message) {
 
 const workViews = new WeakMap();
 const unconnectedPulls = { ...welcome.pulls, readOnly: true, emptyNote: 'GitHub pull requests are not connected.' };
-let raftBoard;
-let boardVerifiedAt = 0;
 const liveCodexHandle = process.env.RAFT_OFFICE_CODEX_LIVE_HANDLE;
 const liveCodexTarget = process.env.RAFT_OFFICE_CODEX_LIVE_TARGET;
 const sessionScope = {
   handle: liveCodexHandle,
   target: liveCodexTarget,
-  isPublic: channel => taskChannel === channel && raftBoard?.channel === channel && Date.now() - boardVerifiedAt < 45000,
+  isPublic: channel => taskChannel === channel && raftProjects.isPublic(channel),
   resolveMessage: id => readRaft(['message', 'resolve', id]),
 };
 const codexHistory = createBrowserCodex({
@@ -91,40 +92,74 @@ const liveCodex = createLiveCodex({
   },
 });
 function boardView(ws, board) {
-  if (!taskChannel) return undefined;
+  if (!raftProjects.enabled) return undefined;
   const view = workViews.get(ws);
-  const focused = view?.focus === 'project';
+  const focused = Boolean(view?.focus);
   return { scope: focused && !view.across.has(board) ? 'project' : 'all', focused };
 }
+function focusedChannel(ws, view) {
+  return view?.scope === 'project' ? workViews.get(ws).focus : null;
+}
 function issueState(ws) {
-  return { ...(issues?.snapshot() ?? welcome.issues), workView: boardView(ws, 'issues') };
+  const workView = boardView(ws, 'issues');
+  const channel = focusedChannel(ws, workView);
+  if (channel && channel !== taskChannel) {
+    return { ...welcome.issues, items: [], readOnly: true, workView,
+      emptyNote: 'No public GitHub repository is connected to this project.' };
+  }
+  return { ...(issues?.snapshot() ?? welcome.issues), workView };
+}
+function pullState(ws) {
+  const workView = boardView(ws, 'pulls');
+  const channel = focusedChannel(ws, workView);
+  if (channel && channel !== taskChannel) {
+    return { ...unconnectedPulls, workView, emptyNote: 'No public GitHub repository is connected to this project.' };
+  }
+  return { ...(pulls?.snapshot() ?? unconnectedPulls), workView };
+}
+function serviceState() {
+  return services ? { ...welcome.services, raftVps: services.snapshot() } : welcome.services;
 }
 function queueState(ws) {
-  if (!taskChannel) return welcome.queue;
-  return { ...welcome.queue, raftBoard: { ...(raftBoard ?? { items: [] }), workView: boardView(ws, 'queue') } };
+  if (!raftProjects.enabled) return welcome.queue;
+  const workView = boardView(ws, 'queue');
+  return { ...welcome.queue, raftBoard: { ...raftProjects.board(focusedChannel(ws, workView)), tasksUrl, workView } };
 }
 function pushWorkView(ws) {
   send(ws, { t: 'gh.issues', state: issueState(ws) });
+  send(ws, { t: 'gh.pulls', state: pullState(ws) });
   send(ws, { t: 'queue', state: queueState(ws) });
 }
 function updateQueue() {
-  for (const ws of sockets.clients) send(ws, { t: 'queue', state: queueState(ws) });
+  for (const ws of sockets.clients) {
+    const view = workViews.get(ws);
+    if (view?.focus && !raftProjects.focus(view.focus)) {
+      workViews.set(ws, { focus: null, across: new Set() });
+      pushWorkView(ws);
+    } else {
+      send(ws, { t: 'queue', state: queueState(ws) });
+    }
+  }
 }
 async function refreshTaskBoard() {
-  if (!taskChannel) return;
-  try {
-    raftBoard = { ...await readPublicTaskBoard(taskChannel, readRaft), tasksUrl };
-    boardVerifiedAt = Date.now();
-  } catch {
-    // Drop cached task metadata whenever the public board cannot be verified.
-    raftBoard = { items: [], unavailable: true };
-  }
+  if (!raftProjects.enabled) return;
+  await raftProjects.refresh();
   updateQueue();
 }
 
 const issues = createGitHubIssueFeed(process.env.RAFT_OFFICE_GITHUB_REPO, () => {
   for (const ws of sockets.clients) send(ws, { t: 'gh.issues', state: issueState(ws) });
 });
+const ghConfig = process.env.RAFT_OFFICE_GH_CONFIG_DIR;
+const readGh = ghConfig ? async args => (await exec('/usr/bin/gh', args, {
+  env: { ...process.env, GH_CONFIG_DIR: ghConfig, GH_PROMPT_DISABLED: '1' }, timeout: 10000, maxBuffer: 1024 * 1024,
+})).stdout : null;
+const pulls = createPullFeed(process.env.RAFT_OFFICE_GITHUB_REPO, readGh, () => {
+  for (const ws of sockets.clients) send(ws, { t: 'gh.pulls', state: pullState(ws) });
+});
+const services = createVpsServices(process.env.RAFT_OFFICE_SERVICES,
+  async (file, args) => (await exec(file, args, { timeout: 3500, maxBuffer: 128 * 1024 })).stdout,
+  () => { for (const ws of sockets.clients) send(ws, { t: 'services', state: serviceState() }); });
 
 let busy = false;
 let pending = false;
@@ -154,6 +189,7 @@ async function refresh() {
       readRaft(['server', 'info', '--agents']),
       readSessionLabels(),
       refreshTaskBoard(),
+      services?.refresh(),
     ]);
     const agents = parseRoster(stdout).map(agent => {
       const label = Object.hasOwn(labels, agent.handle) ? labels[agent.handle] : undefined;
@@ -161,14 +197,14 @@ async function refresh() {
     });
     snapshot = {
       schemaVersion: 1, agents, observedAt: new Date().toISOString(), feedHealth: 'fresh',
-      ...(raftBoard?.channel ? { workViewChannel: raftBoard.channel } : {}),
+      workViewProjects: raftProjects.available(),
     };
   } catch {
     if (snapshot.feedHealth !== 'stale' || snapshot.observedAt === null) console.error('Raft roster refresh failed');
     snapshot = {
       ...snapshot,
       agents: snapshot.agents.map(({ sessionLabel: _, ...agent }) => agent),
-      workViewChannel: raftBoard?.channel,
+      workViewProjects: raftProjects.available(),
       feedHealth: 'stale',
     };
   } finally {
@@ -272,14 +308,15 @@ server.on('upgrade', (req, socket, head) => {
     const workers = projectDesks(snapshot);
     const url = new URL(req.url, 'http://local');
     workViews.set(ws, {
-      focus: taskChannel && url.searchParams.get('raftView') === 'project' ? 'project' : 'all',
+      focus: raftProjects.focus(url.searchParams.get('raftView')),
       across: new Set(),
     });
     send(ws, {
       ...welcome,
       project: { ...welcome.project, raftViewer: true },
       issues: issueState(ws),
-      pulls: unconnectedPulls,
+      pulls: pullState(ws),
+      services: serviceState(),
       queue: queueState(ws),
       floors: [{ ...welcome.floors[0], workers: workers.length,
         busy: workers.filter(({ status }) => status === 'working').length }],
@@ -291,19 +328,22 @@ server.on('upgrade', (req, socket, head) => {
         const message = JSON.parse(raw);
         if (message?.t === 'ping' && Number.isFinite(message.at)) {
           send(ws, { t: 'pong', at: message.at, now: Date.now() });
-        } else if (message?.t === 'raft.view' && taskChannel && ['all', 'project'].includes(message.view)) {
-          workViews.set(ws, { focus: message.view, across: new Set() });
+        } else if (message?.t === 'raft.view' && raftProjects.enabled &&
+            (message.view === 'all' || raftProjects.focus(message.view))) {
+          workViews.set(ws, { focus: raftProjects.focus(message.view), across: new Set() });
           pushWorkView(ws);
-        } else if (message?.t === 'raft.board-scope' && taskChannel &&
-            ['issues', 'queue'].includes(message.board) && ['all', 'project'].includes(message.scope)) {
+        } else if (message?.t === 'raft.board-scope' && raftProjects.enabled &&
+            ['issues', 'pulls', 'queue'].includes(message.board) && ['all', 'project'].includes(message.scope)) {
           const view = workViews.get(ws);
-          if (view.focus !== 'project') return;
+          if (!view.focus) return;
           if (message.scope === 'all') view.across.add(message.board);
           else view.across.delete(message.board);
           if (message.board === 'issues') send(ws, { t: 'gh.issues', state: issueState(ws) });
+          else if (message.board === 'pulls') send(ws, { t: 'gh.pulls', state: pullState(ws) });
           else send(ws, { t: 'queue', state: queueState(ws) });
         } else if (message?.t === 'gh.refresh') {
           void issues?.refresh();
+          void pulls?.refresh();
         } else if (typeof message?.t === 'string' &&
             /^(gh\.|queue\.|worker\.|term\.|station\.|chat$|floor\.)/.test(message.t)) {
           send(ws, { t: 'toast', level: 'info', text: 'Read-only trial. Manage agents in Raft.' });

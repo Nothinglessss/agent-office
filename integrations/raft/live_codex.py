@@ -56,6 +56,7 @@ def project(records, target, *, history=False):
     direct = None
     mixed = False
     summaries = []
+    turn_activity_start = 0
 
     def show_summaries():
         if direct and not mixed:
@@ -75,9 +76,11 @@ def project(records, target, *, history=False):
         activity.append(event)
 
     def add_inbound(ids, record):
-        nonlocal source
+        nonlocal mixed, source
         for identifier in ids:
             short_id = identifier[:8]
+            if direct and short_id != direct:
+                mixed = True
             if short_id not in messages:
                 if turn_open:
                     source = short_id
@@ -105,6 +108,7 @@ def project(records, target, *, history=False):
         if record.get("type") == "event_msg":
             if kind == "task_started":
                 summaries.clear()
+                turn_activity_start = len(activity)
                 direct = None
                 mixed = False
                 turn_open = True
@@ -114,6 +118,10 @@ def project(records, target, *, history=False):
                 outcome = "interrupted" if kind == "turn_aborted" else ("failed" if payload.get("error") else "completed")
                 show_summaries()
                 note(outcome, record, source, payload.get("duration_ms"))
+                if history and turn_open and direct and not mixed:
+                    for entry in activity[turn_activity_start:]:
+                        if entry["kind"] == "reply":
+                            entry["requestId"] = direct
                 turn_open = False
                 source = None
             if kind == "user_message" and isinstance(payload.get("message"), str):

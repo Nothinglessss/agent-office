@@ -19,6 +19,7 @@ import { buildTree, looksGenerated, parseDiff, renderFileDiff, renderThread, rep
 // reviewed; from here you comment, label, merge or close it, or hand it to a worker to review, fix up and merge.
 
 export function openPull(first: GhPull, net: Net, actions: BoardActions) {
+  if (store.pulls.readOnly) return openReadOnlyPull(first);
   let it = first;
   const itemUrl = it.url;
   const reviewed = new Reviewed(it.url);
@@ -519,4 +520,17 @@ export function openPull(first: GhPull, net: Net, actions: BoardActions) {
   setupFiles();
   loadAll();
   setTimeout(() => el.focus({ preventScroll: true }), 30);
+}
+
+function openReadOnlyPull(pull: GhPull) {
+  const close = h('button.btn.close', { 'aria-label': 'Close' }, '✕');
+  const [state, css] = stateOf(pull);
+  const description = commentCard({ id: 'body', author: pull.author, body: pull.body, createdAt: pull.createdAt, url: pull.url }, pull.url, 'opened this');
+  const dialog = h('div.modal.gh-window', { role: 'dialog', 'aria-label': `Pull request #${pull.number}` },
+    h('header', {}, h(`span.pill.${css}`, {}, state), h('h2', {}, `#${pull.number} ${pull.title}`), close),
+    h('div.gh-meta', {}, `${pull.headRefName} → ${pull.baseRefName}`, ...pull.labels.map(labelChip)),
+    h('div.gh-body', {}, h('div.gh-conv', {}, h('div.gh-col', {}, h('div.gh-items', {}, description)))),
+    h('footer', {}, h('a.grow', { href: pull.url, target: '_blank', rel: 'noopener noreferrer' }, 'Open on GitHub ↗')));
+  const modal = openModal(dialog);
+  close.addEventListener('click', () => modal.close());
 }

@@ -327,6 +327,8 @@ function showMeeting(preset?: MeetingPreset) {
 $('btn-issues').addEventListener('click', () => openBoard('issues', net, boardActions()));
 $('btn-pulls').addEventListener('click', () => openBoard('pulls', net, boardActions()));
 $('btn-queue').addEventListener('click', () => openQueue(net, { openTerminal: openWorker }));
+$('btn-vps-services').addEventListener('click', () => { void import('./ui/raft-services').then(({ openRaftServices }) => openRaftServices()); });
+store.on('services', () => $('btn-vps-services').classList.toggle('hidden', !store.services.raftVps));
 $('btn-new').addEventListener('click', () => sendToWorker('✨ New task'));
 
 function renderNav() {

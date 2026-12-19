@@ -43,15 +43,21 @@ export function createBrowserCodex({ handle, target, isPublic, read, resolveMess
         }
       }
       if (!verified.size) continue;
+      const requestFor = event => verified.get(event.requestId)?.kind === 'request'
+        ? { requestId: event.requestId } : {};
+      const replies = new Map(thread.activity.filter(event => event.kind === 'reply')
+        .map(event => [event.source, requestFor(event)]));
       const activity = thread.activity.flatMap(event => {
         if (!activityKinds.has(event.kind) || !timestampPattern.test(event.at) ||
             verified.get(event.source)?.kind !== 'request') return [];
         const { kind, at, text, durationMs } = event;
         if (kind === 'summary') return typeof text === 'string' && text
-          ? [{ kind, at, text: text.slice(0, 12000) }] : [];
-        return [{ kind, at, ...(Number.isSafeInteger(durationMs) && durationMs >= 0 ? { durationMs } : {}) }];
+          ? [{ kind, at, text: text.slice(0, 12000), requestId: event.source }] : [];
+        return [{ kind, at, requestId: event.source, ...(Number.isSafeInteger(durationMs) && durationMs >= 0 ? { durationMs } : {}) }];
       });
-      const entries = [...verified.values(), ...activity].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+      const verifiedMessages = [...verified.values()].map(row => row.kind === 'reply'
+        ? { ...row, ...replies.get(row.id) } : row);
+      const entries = [...verifiedMessages, ...activity].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
       threads.push({
         key: thread.key,
         updatedAt: entries.at(-1).at,

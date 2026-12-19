@@ -29,15 +29,15 @@
     viewLabel.className = 'raft-work-view';
     viewLabel.hidden = true;
     const picker = document.createElement('select');
-    picker.append(new Option('All projects', 'all'), new Option('Agent Office', 'project'));
+    picker.append(new Option('All projects', 'all'));
     const updateViewLink = () => {
-      link.href = (lite ? '/' : '/lite') + (picker.value === 'project' ? '?raftView=project' : '');
+      const query = picker.value === 'all' ? '' : `?${new URLSearchParams({ raftView: picker.value })}`;
+      link.href = (lite ? '/' : '/lite') + query;
     };
-    picker.value = new URLSearchParams(location.search).get('raftView') === 'project' ? 'project' : 'all';
     updateViewLink();
     picker.addEventListener('change', () => {
       const url = new URL(location.href);
-      if (picker.value === 'project') url.searchParams.set('raftView', 'project');
+      if (picker.value !== 'all') url.searchParams.set('raftView', picker.value);
       else url.searchParams.delete('raftView');
       history.replaceState(null, '', url);
       updateViewLink();
@@ -49,8 +49,18 @@
 
     const stream = new EventSource('/raft-roster.events');
     stream.addEventListener('roster', (event) => {
-      const { agents, feedHealth, observedAt, workViewChannel } = JSON.parse(event.data);
-      viewLabel.hidden = !workViewChannel;
+      const { agents, feedHealth, observedAt, workViewProjects = [] } = JSON.parse(event.data);
+      const requested = new URLSearchParams(location.search).get('raftView');
+      const focus = requested === 'project' ? workViewProjects[0]?.channel : requested;
+      const options = [new Option('All projects', 'all'),
+        ...workViewProjects.map(({ channel, label }) => new Option(label, channel))];
+      if (options.length !== picker.options.length || options.some((option, i) =>
+        option.value !== picker.options[i].value || option.text !== picker.options[i].text)) {
+        picker.replaceChildren(...options);
+      }
+      picker.value = workViewProjects.some(({ channel }) => channel === focus) ? focus : 'all';
+      viewLabel.hidden = workViewProjects.length === 0;
+      updateViewLink();
 
       heading.textContent = `Raft agents · ${agents.length}`;
       const observed = observedAt ? new Date(observedAt).toLocaleTimeString() : 'never';
