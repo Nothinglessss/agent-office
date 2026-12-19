@@ -7,6 +7,7 @@ import { basename, dirname, extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { createBrowserCodex } from './browser-codex.mjs';
+import { checkPrivateSocket, createDshProgress } from './dsh-progress.mjs';
 import { createLiveCodex } from './live-codex.mjs';
 import { createGitHubIssueFeed } from './github-issues.mjs';
 import { createPullFeed } from './github-pulls.mjs';
@@ -44,6 +45,13 @@ async function readSessionLabels() {
 }
 const port = Number(process.env.RAFT_OFFICE_PORT ?? 48600);
 const allowedHosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
+const privateSocket = process.env.RAFT_OFFICE_PRIVATE_SOCKET;
+const dshProgressHandle = privateSocket && process.env.RAFT_OFFICE_DSH_PROGRESS_HANDLE;
+const dshProgress = dshProgressHandle && createDshProgress({
+  handle: dshProgressHandle,
+  agentId: process.env.RAFT_OFFICE_DSH_PROGRESS_AGENT,
+  dshHome: process.env.RAFT_OFFICE_DSH_HOME,
+});
 const sockets = new WebSocketServer({ noServer: true, maxPayload: 16384 });
 const reconcileMs = 30000;
 const minReadGapMs = 5000;
@@ -192,7 +200,8 @@ async function refresh() {
       services?.refresh(),
     ]);
     const agents = parseRoster(stdout).map(agent => {
-      const label = Object.hasOwn(labels, agent.handle) ? labels[agent.handle] : undefined;
+      const label = agent.handle === dshProgressHandle ? 'DeepSeek Harness' :
+        Object.hasOwn(labels, agent.handle) ? labels[agent.handle] : undefined;
       return agent.accountState === 'active' && label ? { ...agent, sessionLabel: label } : agent;
     });
     snapshot = {
@@ -257,6 +266,15 @@ const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://local');
     const path = decodeURIComponent(url.pathname);
+    if (path === '/raft-dsh-progress.json') {
+      if (!dshProgress || snapshot.feedHealth !== 'fresh' || url.searchParams.get('agent') !== dshProgressHandle ||
+          !snapshot.agents.some(agent => agent.handle === dshProgressHandle && agent.accountState === 'active')) {
+        return res.writeHead(404).end();
+      }
+      const body = await dshProgress(dshProgressHandle);
+      return res.writeHead(200, { 'content-type': mimes['.json'], 'cache-control': 'no-store' })
+        .end(req.method === 'HEAD' ? '' : JSON.stringify(body ?? { entries: [], available: false }));
+    }
     if (path === '/raft-codex-history.json') {
       const history = await codexHistory(url.searchParams.get('agent'), url.searchParams.get('thread'));
       if (!history) return res.writeHead(404).end();
@@ -365,4 +383,10 @@ try {
 }
 // A separate authenticated Raft App receiver can invalidate the cache without exposing this viewer.
 process.on('SIGUSR2', notifyChange);
-server.listen(port, '127.0.0.1', () => console.log(`Raft Agent Office listening on 127.0.0.1:${port}`));
+if (privateSocket) {
+  await checkPrivateSocket(privateSocket);
+  process.umask(0o077);
+  server.listen(privateSocket, () => console.log('Raft Agent Office listening on its private socket'));
+} else {
+  server.listen(port, '127.0.0.1', () => console.log(`Raft Agent Office listening on 127.0.0.1:${port}`));
+}
