@@ -3,6 +3,7 @@ import { store } from '../state';
 import { h, openModal, STATUS_LABEL } from './dom';
 import { subscribeCodexHistory } from './raft-codex-history';
 import { raftCodexTabs } from './raft-codex-tabs';
+import { subscribeDshProgress } from './raft-dsh-progress';
 import { subscribeRaftLiveCodex } from './raft-live-codex';
 
 export function openRaftSession(worker: WorkerInfo) {
@@ -11,10 +12,13 @@ export function openRaftSession(worker: WorkerInfo) {
   const messages = h('section.raft-live-codex.raft-codex-pane');
   const native = h('section.raft-codex-native', { 'aria-label': 'Codex threads' });
   const isCodex = worker.raft?.sessionLabel?.startsWith('Codex');
+  const isDshProgress = worker.raft?.sessionLabel === 'DeepSeek Harness';
   const handoff = h('details', {}, h('summary', {}, 'SSH handoff'), body);
   const ide = h('section.raft-codex-pane', {}, native);
-  if (!isCodex) handoff.open = true;
-  const sessionViews = isCodex ? [raftCodexTabs(ide, messages), ide, messages] : [handoff];
+  const progress = h('section.raft-dsh-progress-panel', { 'aria-label': 'Live progress' });
+  if (!isCodex && !isDshProgress) handoff.open = true;
+  const sessionViews = isCodex ? [raftCodexTabs(ide, messages), ide, messages] :
+    isDshProgress ? [progress, body] : [handoff];
   const el = h('div.modal', { role: 'dialog', 'aria-label': `${worker.name} Raft session`, style: 'width:min(42rem,100%)' },
     h('header', {}, title), ...sessionViews);
   const render = () => {
@@ -23,7 +27,7 @@ export function openRaftSession(worker: WorkerInfo) {
     title.textContent = `${worker.name} · ${label ?? 'Raft agent'}`;
     const activity = current ? STATUS_LABEL[current.status] ?? current.status : 'Unavailable';
     body.replaceChildren(h('p', {}, `Raft status · ${activity}`));
-    if (isCodex || !label || !/^[A-Za-z0-9_-]+$/.test(worker.id)) return;
+    if (isCodex || isDshProgress || !label || !/^[A-Za-z0-9_-]+$/.test(worker.id)) return;
     const command = `raft-office-session ${worker.id}`;
     body.append(
       h('p', {}, 'Run this in your SSH session on the agent’s Computer to find the current native conversation.'),
@@ -43,7 +47,8 @@ export function openRaftSession(worker: WorkerInfo) {
   const unsubscribe = store.on('workers', render);
   const stopMessages = isCodex ? subscribeRaftLiveCodex(worker.id, messages) : undefined;
   const stopHistory = isCodex ? subscribeCodexHistory(worker.id, native) : undefined;
-  openModal(el, { onClose: () => { unsubscribe(); stopMessages?.(); stopHistory?.(); } });
+  const stopProgress = isDshProgress ? subscribeDshProgress(worker.id, progress) : undefined;
+  openModal(el, { onClose: () => { unsubscribe(); stopMessages?.(); stopHistory?.(); stopProgress?.(); } });
   render();
 }
 

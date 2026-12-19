@@ -107,6 +107,8 @@ agent-office
 
 Run the [read-only Raft viewer](docs/raft-viewer.md) to show Raft-managed agents and custom desk avatars, public GitHub issues and PRs, approved projects’ Raft tasks, and configured VPS services. Use **Work view** to focus a project in your browser. In the desk’s Codex IDE panel, select a saved Codex thread to read its verified requests, replies, turn activity, and any saved user-visible reasoning summaries. Switch to Raft messages for the approved conversation and request draft.
 
+Use the [private SSH viewer](docs/raft-viewer.md) to show recent assistant progress from a configured DeepSeek Harness agent at its desk.
+
 ## Deploy to AWS (EC2)
 
 One script, using only the AWS CLI. You need the **AWS CLI signed in** (`aws configure` or `aws sso login`), `ssh`, `curl` and a clone of this repo:

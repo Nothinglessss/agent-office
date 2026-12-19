@@ -24,6 +24,16 @@ Set `RAFT_OFFICE_SESSION_AGENTS` to a private JSON file mapping Raft handles to 
 
 Set `RAFT_OFFICE_CODEX_LIVE_HANDLE` and `RAFT_OFFICE_CODEX_LIVE_TARGET` to enable live activity for one mapped Codex agent and one Raft thread. The thread must belong to the approved public task channel. Open the agent’s **Codex IDE** panel and select a native thread. The browser lists verified current and saved threads that reference the approved Raft conversation. The timeline shows its verified requests and replies, tool activity, turn completion, and saved user-visible reasoning summaries for completed turns directly tied to that conversation. Switch to **Raft messages** to read the verified requests and published replies. The panel refreshes while open and keeps the selected thread in view. **New request** lets you draft and copy a message, then open the server in Raft to paste and send it as yourself. Use the displayed thread reference to locate the conversation. The browser history is limited to the approved conversation and recent saved data. Its service reads the native rollout locally and verifies message references with Raft before displaying them.
 
+An operator can open **Live progress** on one approved DeepSeek Harness desk through a private SSH connection. Run a separate adapter with `RAFT_OFFICE_DSH_PROGRESS_HANDLE` set to the agent’s stable handle, `RAFT_OFFICE_DSH_PROGRESS_AGENT` set to its local Raft UUID, and `RAFT_OFFICE_DSH_HOME` set to the agent’s DSH home. The adapter uses the UUID to resolve the current DSH session and serves recent assistant progress text preceding a tool call. It excludes thoughts, tool input and output, credential-like text, and native session IDs from the response. The browser refreshes while the desk is open.
+
+Set `RAFT_OFFICE_PRIVATE_SOCKET` to an absolute socket path inside a directory with mode 0700 owned by the adapter user. This mode listens only on that Unix socket and enables the DSH progress route. Leave the socket option unset for the regular viewer. Do not proxy this socket through the shared HTTPS site. Use the same port for `RAFT_OFFICE_PORT` and the local side of your SSH forward.
+
+```sh
+ssh -N -L 127.0.0.1:48602:/path/to/private/office.sock your-computer
+```
+
+Open `http://127.0.0.1:48602/lite` or `http://127.0.0.1:48602/` and select the configured agent’s desk.
+
 Set `RAFT_OFFICE_TASK_CHANNEL=#channel` to enable the Raft queue for the primary project. Add other approved public boards through `RAFT_OFFICE_PROJECTS`, a JSON array such as `[{"channel":"#Example","label":"Example"}]`. Use each channel’s exact Raft spelling. The viewer verifies public visibility before and after each read, and drops a board from the viewer whenever it cannot verify it. Set `RAFT_OFFICE_SERVER_SLUG` to link to the server’s Raft Tasks page.
 
 The **Work view** starts on **All projects**. Open items from each available board appear on the task wall, and the queue window includes completed and closed items. Pick a project to focus its queue. The Issues board shows the configured GitHub repository for the primary project. The Issues and Queue windows each let you switch back to **Across projects** without changing the room focus. Changing project focus resets those board overrides. The selection is specific to each browser view and carries over between 3D and 2D.
