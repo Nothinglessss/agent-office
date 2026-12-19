@@ -175,6 +175,12 @@ body:has(#modal-root > .backdrop) .raft-roster { visibility: hidden; }
 .raft-codex-reply-preview { margin: .3rem 0 0 1rem; color: #485679; }
 .raft-codex-evidence { list-style: none; padding: 0; }
 .raft-codex-request details[open] + .raft-codex-reply-preview { display: none; }
+.raft-dsh-progress-panel {
+  padding: 0.9rem 1rem 0;
+}
+.raft-dsh-progress-panel h3 {
+  margin: 0;
+}
 .raft-dsh-progress {
   margin: 0.5rem 0;
   padding: 0 0.5rem 0 0;
@@ -184,7 +190,7 @@ body:has(#modal-root > .backdrop) .raft-roster { visibility: hidden; }
 }
 .raft-dsh-progress li {
   padding: 0.55rem 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.13);
+  border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
 }
 .raft-dsh-progress time {
   font-size: 0.8rem;

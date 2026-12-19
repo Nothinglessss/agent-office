@@ -15,7 +15,7 @@ export function openRaftSession(worker: WorkerInfo) {
   const isDshProgress = worker.raft?.sessionLabel === 'DeepSeek Harness';
   const handoff = h('details', {}, h('summary', {}, 'SSH handoff'), body);
   const ide = h('section.raft-codex-pane', {}, native);
-  const progress = h('section', { 'aria-label': 'Live progress' });
+  const progress = h('section.raft-dsh-progress-panel', { 'aria-label': 'Live progress' });
   if (!isCodex && !isDshProgress) handoff.open = true;
   const sessionViews = isCodex ? [raftCodexTabs(ide, messages), ide, messages] :
     isDshProgress ? [progress, body] : [handoff];
